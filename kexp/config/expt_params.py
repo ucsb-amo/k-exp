@@ -198,7 +198,10 @@ class ExptParams(ExptParamsWaxx):
         # self.t_raman_pi_pulse = 8.5226e-06 #95976, 2026-11-19
         # self.t_raman_pi_pulse = 9.3566e-06 #96075, 2026-11-20
         # self.t_raman_pi_pulse = 9.600e-06 #96086+#96089, 2026-11-21  # rate 1/(2f), inverse-variance mean of 9.683 +/- 0.110 and 9.492 +/- 0.126 us (agree 1.1 sigma), +/- 0.083 us (lower bound, fits chi2r ~2); +2.6 % vs #96075, cause unknown
-        self.t_raman_pi_pulse = 9.947e-06 #96378, 2026-11-21  # Rabi WITH the 45 ms painting ramp-off, rate 1/(2f), +/- 0.110 us (chi2/dof 1.39); +3.6 % (~2.5 SE) vs 9.600 (no ramp). One set with read_alpha_lightshift / read_twist_per_sz #96383 (expt_params_feedback.py). One run; the Rabi rate has been unstable: a later ramp Rabi > 2 SE away reopens it
+        # self.t_raman_pi_pulse = 9.247e-06 #96755+#96756, 2026-11-23  # Rabi after the Raman relock (49.8739 GHz), 45 ms ramp + 400 ms hold, weighted mean of the two runs, +/- 0.091 us (organizer P0 pin, written back 11-23 on the user's word)
+        # self.t_raman_pi_pulse = 9.038e-06 #96814+#96815, 2026-11-23  # rate 1/(2f), 300 ms hold (45 ms ramp incl.), inverse-variance mean of Andor absorption 9.053 +/- 0.110 us (#96814, chi2r 0.80) and APD PCI read 1 9.027 +/- 0.095 us (#96815, servo on, chi2r 1.19; agree 0.2 sigma), +/- 0.072 us; -2.1 % vs 9.247; 400 ms Rabi #96768 read 9.372 +/- 0.092 (2.2 sigma from #96814)
+        self.t_raman_pi_pulse = 9.371e-06 #96853+#96854, 2026-11-24  # rate 1/(2f), 300 ms hold (45 ms ramp incl.), Andor absorption, imaging servo era; the pair DISAGREES: 9.025 +/- 0.106 (#96853) vs 9.371 +/- 0.122 us (#96854), +2.13 combined SE, 27 min apart -> the later one by the registered pair rule (REINIT_TOMO Rev 19), +/- 0.122 us; +3.7 % vs #96814+#96815 (9.038, same hold, ~4 h earlier); Rabi rate unstable at the few-% level, cause unknown. Organizer 4 write-back (user 11-23: always write back a Rabi refit; user 11-24 04:4x: make reasonable choices)
+        # self.t_raman_pi_pulse = 9.947e-06 #96378, 2026-11-21  # Rabi WITH the 45 ms painting ramp-off, rate 1/(2f), +/- 0.110 us (chi2/dof 1.39); +3.6 % (~2.5 SE) vs 9.600 (no ramp). One set with read_alpha_lightshift / read_twist_per_sz #96383 (expt_params_feedback.py). One run; the Rabi rate has been unstable: a later ramp Rabi > 2 SE away reopens it
          
         # DAC controlled AO amplitudes
         self.amp_d1_3d_c = 0.3
@@ -430,7 +433,8 @@ class ExptParams(ExptParamsWaxx):
         # self.frequency_raman_transition = 119.463528e6 #89967, 2026-10-29  # Ramsey 13 x 5, +/- 130 Hz (-347 Hz vs #89934 at 20:33), Raman lock 45.98 GHz
         # self.frequency_raman_transition = 119.463801e6 #90200, 2026-10-30  # Ramsey 13 x 5, +/- 46 Hz, Raman lock 45.95 GHz
         # self.frequency_raman_transition = 119.463504e6 #90240, 2026-10-30  # Ramsey 13 x 5, +/- 68 Hz (-297 Hz vs #90200), Raman lock 45.95 GHz
-        self.frequency_raman_transition = 119.4638257e6 #96087, 2026-11-21  # Ramsey 17 x 5 (10-500 us), +250 +/- 42 Hz (scaled) vs #92596+#92600; per-t centres spread ~150 Hz; Raman lock 49.10 GHz
+        self.frequency_raman_transition = 119.4636494e6 #96757+#96758, 2026-11-23  # Ramsey at the 400 ms hold after the Raman relock (49.8739 GHz), +/- 118.2 Hz (organizer P0 pin, written back 11-23 on the user's word)
+        # self.frequency_raman_transition = 119.4638257e6 #96087, 2026-11-21  # Ramsey 17 x 5 (10-500 us), +250 +/- 42 Hz (scaled) vs #92596+#92600; per-t centres spread ~150 Hz; Raman lock 49.10 GHz
         # self.frequency_raman_transition = 119.4635753e6 #92596+#92600, 2026-11-05  # Ramsey coarse (17 x 5) + fine (500 us, 15 x 12) inverse-variance mean, +/- 35 Hz, Raman lock 47.19-47.21 GHz; branch: sign-constrained profile, post hoc, next branch at delta-chi2 >= 13.8
 
         self.frequency_raman_transition_nf_1m1_20 = 460.7e6 # 1.5 G 1,-1 to 2,0
@@ -557,10 +561,29 @@ class ExptParams(ExptParamsWaxx):
         self.t_ffu_pipeline_latency_fudge_mu = int64(0)
 
         # imaging light shift <-> integrated APD voltage
-        # APD run    75914  (imaging_apd_v_per_t_vs_amp, t_img_pulse = 100.0 us)
-        # Ramsey run 75913  (check_lightshift, t_ramsey = 5.00 us)
-        # valid over f_lightshift = 1.85 .. 74.22 kHz
-        self.slope_imaging_lightshift_per_v_per_t = 2.993175961841646  # Hz per (V/s)
+        # # APD run    75914  (imaging_apd_v_per_t_vs_amp, t_img_pulse = 100.0 us)
+        # # Ramsey run 75913  (check_lightshift, t_ramsey = 5.00 us)
+        # # valid over f_lightshift = 1.85 .. 74.22 kHz
+        # self.slope_imaging_lightshift_per_v_per_t = 2.993175961841646  # Hz per (V/s)
+        # # APD runs   96788 / 96790 (before / after, t_img_pulse = 100 us line, mean with half-difference drift term)
+        # # Ramsey run 96789  (Ramsey light shift at amps 0.1/0.2/0.4, t_ramsey = 5.00 us, on/off reference)
+        # # fit through the origin, +/- 0.235 (12 %), chi2/dof 0.94/2; measured f_lightshift = 9.5 .. 58.4 kHz
+        # # 5 us pulse: a finite-pulse-length (edge area) offset is NOT corrected for
+        # self.slope_imaging_lightshift_per_v_per_t = 1.898  # Hz per (V/s) #96789, 2026-11-23
+        # APD runs   96798 / 96800 (before / after, 100 us line, mean with half-difference drift term; drift +5 %)
+        # Ramsey run 96799  (multi-pulse: 30 us gap, 1 x 5 us, 1 x 20 us, 8 x 2.5 us; amps 0.1/0.2/0.4)
+        # f from phi = 2 pi f (T_on + K delta), one delta for all amps (delta = -118 +/- 251 ns, not resolved);
+        # fit through the origin, +/- 0.129 (6.4 %), chi2/dof 1.54/2; f = 10.1 .. 52.0 kHz
+        # (kexp.analysis.calibrations.lightshift_apd.multipulse; 1.898 #96789 agrees, +0.4 SE)
+        self.slope_imaging_lightshift_per_v_per_t = 2.000  # Hz per (V/s) +/- 0.129 #96799, 2026-11-23
+        # The slope above holds for the SLM FLAT (mask dimension 0, phase 0: what setup_slm writes for absorption
+        # imaging; 96798/96800 left the SLM as the absorption run before them set it). With the DISPERSIVE phase spot
+        # (16 um, 0.37 pi, at SLM px (1128, 827): dimension_slm_mask 16e-6, phase_slm_mask 0.37 pi #96096) the slope
+        # is multiplied by this factor (Base applies it in DISPERSIVE runs). From #96802 (Ramsey, 5 us pulse, APD
+        # midpoint read 1, servo at 30 kHz with the spot): measured 39.55 +/- 2.10 kHz / servo APD read-back
+        # 29.88 kHz = 1.324 +/- 0.070. Attributed to the spot by decision (user 11-23); the APD side alone is tested
+        # by the flat-vs-spot APD run. Recalibrate if the spot settings change.
+        self.factor_imaging_lightshift_dispersive_spot = 1.324  # +/- 0.070 #96802, 2026-11-23
 
         self.compute_derived()
 

@@ -56,19 +56,20 @@ class ExptParams(expt_params_kexp):
 
         # self.frequency_lightshift = 4.794e+04  # Hz, +/- 1.3e+03 Hz, imaging amp 0.4, t_pulse 5 us #96084
         # self.frequency_lightshift = 2.370e+04  # Hz, +/- 1.4e+03 Hz (stat), imaging amp 0.2, t_pulse 5 us #96090, 2026-11-21
-        self.frequency_lightshift = 2.177e+04  # Hz, +/- 2.2e+03 Hz (lab-fit SE), imaging amp 0.2, t_pulse 5 us #96380, 2026-11-21: MEASURED no-light reference in the same run, with the adopted ramp; pulse areas from t_pi 9.947 us (#96378)
+        # self.frequency_lightshift = 2.177e+04  # Hz, +/- 2.2e+03 Hz (lab-fit SE), imaging amp 0.2, t_pulse 5 us #96380, 2026-11-21: MEASURED no-light reference in the same run, with the adopted ramp; pulse areas from t_pi 9.947 us (#96378)
+        self.frequency_lightshift = 2.814e+04  # Hz, +/- 2.07e+03 Hz, #96811, 2026-11-23: imaging power from the servo at imaging_lightshift_servo_hz = 30 kHz with the dispersive-spot factor 1.324; t_pulse 5 us, 300 ms hold, APD midpoint read 1 (reads 2-5: 25.8-28.6 kHz). No-light phase BORROWED from #96802 (same pins); the Raman lock moved 66 MHz between the runs (pre-registered limit 10 MHz): written on the user's word (lightshift_apd.ramsey_apd)
         # #96090: pi/2 from pin 9.683 us (adopted t_pi 9.600); f_rabi pin sensitivity 3-7 kHz per 1 %; 11 % below #95967 (26.67 kHz, amp 0.2), unexplained
 
         # calibration run 89425 (S_z endpoints from 'fit', deg-2 S_z response fit)
         self.t_img_pulse = 5e-06  # s
         # self.amp_imaging = 0.4
         self.amp_imaging = 0.2  # user 2026-11-21: "use 0.2"; paired with frequency_lightshift #96090
-        # APD readout calibration, runs 89442 (sigma_z), python -m kexp.analysis.apd_state_mapping
         # imaging intensity servo (user 2026-11-23): per shot, FeedbackExpt runs self.imaging.stabilize_lightshift(this)
         # instead of set_power(amp_imaging). A SERVO SETPOINT that fixes the intensity against drift, NOT a light shift:
         # the light shift is measured in calibration (frequency_lightshift above). 0 = off (set_power(amp_imaging)).
         self.imaging_lightshift_servo_hz = 30.e3
         self.frac_err_threshold_imaging_pid = 0.02  # servo tolerance (code-99: 0.005 is below the APD noise, 96793)
+        # APD readout calibration, runs 89442 (sigma_z), python -m kexp.analysis.apd_state_mapping
         # (retry of the suspicious 89440: agrees within 0.6 / 1.8 mV, contrast +6 %)
         # APD readout calibration, run 89746 (sigma_z 7 pt, t_pi #89744), python -m kexp.analysis.apd_state_mapping --degree 1
         # (curvature resolved in 89746: deg-2 midpoint 0.691 +/- 0.055, 3.5 sigma; degree 1 kept per the standing procedure)
