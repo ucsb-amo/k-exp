@@ -294,7 +294,8 @@ class Devices():
                                               integrator=self.integrator,
                                               sampler=self.sampler,
                                               core=self.core,
-                                              expt_params=self.params)
+                                              expt_params=self.params,
+                                              setpoint_data_container=self.data.imaging_servo_setpoint)
             # The SLM is in the Andor imaging path: before the imaging beam's
             # first light after a parallel mask write, the SLM checks that
             # the mask is on and settled (SLM.ensure_mask_settled).

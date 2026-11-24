@@ -42,6 +42,12 @@ class DataVault(DataVaultWax):
         # (waxa.calibrations.cross_section). Zero if the shot never imaged.
         self.i_outer_imaging = self.add_data_container(1)  # A
 
+        # Imaging PID set point (V, the set_power / amp_imaging value) the APD imaging servo
+        # left on the DAC in this shot (BeatLockImagingPID.stabilize_lightshift / acquire_rate /
+        # acquire_power / stabilize_power; the last call of the shot wins). 0. = the servo was
+        # not called in that shot (reset in Base.init_scan_kernel; the servo's rails are >= 0.05).
+        self.imaging_servo_setpoint = self.add_data_container(1)  # V
+
         self.frequency_wavemeter_405 = self.add_data_container(1)
         self.frequency_wavemeter_980 = self.add_data_container(1)
         self.frequency_siglent_405 = self.add_data_container(1)

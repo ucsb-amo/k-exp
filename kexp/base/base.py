@@ -101,6 +101,16 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         self.diag = make_diagnostic_images(self, enabled=self.diagnostic_images)
 
         self._apd_stage = apd_stage   # in (APD), out (camera), None (left alone)
+        # the APD imaging-power servo (BeatLockImagingPID.stabilize_power etc.) raises unless the stage is in;
+        # "left alone" counts as not in, since the run cannot know where the stage is
+        self.imaging.apd_stage_in = (apd_stage is not None) and bool(apd_stage)
+        # light shift <-> APD slope: calibrated with the SLM flat (absorption imaging); a DISPERSIVE run shows the
+        # dispersive phase spot (setup_slm), which changes the APD signal per unit light at the atoms by
+        # p.factor_imaging_lightshift_dispersive_spot (#96802). Gated on the imaging type, as setup_slm is.
+        if self.run_info.imaging_type == img.DISPERSIVE:
+            self.imaging.lightshift_slope_factor = float(self.params.factor_imaging_lightshift_dispersive_spot)
+        else:
+            self.imaging.lightshift_slope_factor = 1.
         self._move_apd_stage_early()
 
         self.params.N_warmup_shots = int(warmup_shots)
@@ -393,6 +403,8 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
 
         self.arm_scopes()
 
+        # 0. until the APD imaging servo runs in this shot (it writes the set point it used)
+        self.data.imaging_servo_setpoint.put_data(0.)
         # -1 until mot() / the end-of-shot read fill them
         self.data.mot_preload.put_data(-1., 0)
         self.data.mot_preload.put_data(-1., 1)
