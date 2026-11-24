@@ -488,7 +488,18 @@ class Image():
             elif self.params.imaging_state == 2.:
                 frequency_detuned = self.params.frequency_detuned_imaging
             
+        # does not wait: self.imaging.step_detuning(det) sets and waits the
+        # calibrated time; self.imaging.settle_time_to(det) gives that time
         self.imaging.set_imaging_detuning(frequency_detuned)
+
+    @kernel(flags={"fast-math"})
+    def set_beatlock_offset(self, f_offset, v_feed_forward):
+        """Sets the beat lock by its beat offset f_offset (Hz, = N * the
+        beatlock_ref frequency) with an explicit feed-forward v_feed_forward
+        (V), DDS and DAC together (self.imaging.set_beat_offset). For
+        calibrations and tests; sequences use set_imaging_detuning, which takes
+        the feed-forward from the map."""
+        self.imaging.set_beat_offset(f_offset, v_feed_forward)
 
     @kernel(flags={"fast-math"})
     def set_high_field_imaging(self, i_outer,

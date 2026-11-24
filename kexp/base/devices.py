@@ -18,6 +18,7 @@ from waxx.control.artiq.mirny import Mirny
 from waxx.control.artiq.Shuttler_CH import Shuttler_CH
 from waxx.control.misc.ssg3021x import SSG3021X
 from waxx.control.beat_lock import BeatLockImaging, PolModBeatLock, BeatLockImagingPID
+from kexp.control.imaging_beat_lock import BeatLockImagingFF
 from waxx.control.raman_beams import RamanBeamPair
 from waxx.control.cameras.dummy_cam import DummyCamera
 from waxx.control.misc.thorlabs_kinesis import WaveplateRotatorPhotodiodePID
@@ -280,7 +281,11 @@ class Devices():
     def configure_imaging_system(self, imaging_configuration):
         
         if imaging_configuration == img_config.PID:
-            self.imaging = BeatLockImagingPID(dds_sw=self.dds.imaging_x_switch,
+            # BeatLockImagingPID + the beat lock feed-forward DAC: every
+            # detuning change writes the beat ref DDS and the feed-forward
+            # together (kexp.control.imaging_beat_lock, 2026-11-23)
+            self.imaging = BeatLockImagingFF(dac_feed_forward=self.dac.img_beatlock_feed_forward,
+                                              dds_sw=self.dds.imaging_x_switch,
                                               dds_beatref=self.dds.beatlock_ref,
                                               dds_pid=self.dds.imaging,
                                               dac_pid_setpoint=self.dds.imaging.dac_ch_obj,
