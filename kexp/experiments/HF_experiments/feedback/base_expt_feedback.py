@@ -40,6 +40,10 @@ class FeedbackExpt(Base, Feedback, RandomRamanPulseTimes, OverlapPosterior, Fast
         # the params' default slack: a different value at finish_prepare means the experiment set
         # its own, which the fastest loop keeps instead of the measured required slack
         self._slack_default_mu = int(self.p.t_calculation_slack_compensation_mu)
+        # imaging intensity servo (user 2026-11-23): setpoint in Hz (NOT a light shift), 0 = off (set_power)
+        if not hasattr(self.p, 'imaging_lightshift_servo_hz'):
+            self.p.imaging_lightshift_servo_hz = 0.
+        self.data.imaging_servo_frac_err = self.data.add_data_container(1)   # servo's returned frac_err per shot
 
     def finish_prepare(self, shuffle=True):
 
@@ -105,11 +109,19 @@ class FeedbackExpt(Base, Feedback, RandomRamanPulseTimes, OverlapPosterior, Fast
         delay(10.e-3)
         
         self.set_imaging_detuning(frequency_detuned=self.p.frequency_detuned_hf_midpoint)
+        if self.p.imaging_lightshift_servo_hz > 0.:
+            # imaging intensity servo (user 2026-11-23), before the SLM write and before any atoms
+            delay(0.5e-3)                  # imaging-detuning settle (>= 0.3 ms with the beat-lock feed-forward)
+            self.core.break_realtime()     # the servo's sampler reads block the CPU
+            n_iter, frac_err, t_int = self.imaging.stabilize_lightshift(self.p.imaging_lightshift_servo_hz)
+            self.core.break_realtime()
+            self.data.imaging_servo_frac_err.put_data(frac_err)
         # self.slm.write_phase_mask_kernel(phase=self.p.phase_slm_mask, verbose=False)
         # init-only mask: APD contrast fell 32 -> 14 mV in ~2 min; per shot it held ~28 mV (83472/83473)
         if self.p.slm_mask_every_shot:
             self.slm.write_phase_mask_kernel(phase=self.p.phase_slm_mask, dimension=self.p.dimension_slm_mask)
-        self.imaging.set_power(self.p.amp_imaging)
+        if self.p.imaging_lightshift_servo_hz <= 0.:
+            self.imaging.set_power(self.p.amp_imaging)
 
         # unsqueezed, as the APD calibrations prepare; squeezed failed the on-resonance sim check (83204)
         # self.prepare_hf_tweezers(squeeze=True)

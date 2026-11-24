@@ -64,6 +64,11 @@ class ExptParams(expt_params_kexp):
         # self.amp_imaging = 0.4
         self.amp_imaging = 0.2  # user 2026-11-21: "use 0.2"; paired with frequency_lightshift #96090
         # APD readout calibration, runs 89442 (sigma_z), python -m kexp.analysis.apd_state_mapping
+        # imaging intensity servo (user 2026-11-23): per shot, FeedbackExpt runs self.imaging.stabilize_lightshift(this)
+        # instead of set_power(amp_imaging). A SERVO SETPOINT that fixes the intensity against drift, NOT a light shift:
+        # the light shift is measured in calibration (frequency_lightshift above). 0 = off (set_power(amp_imaging)).
+        self.imaging_lightshift_servo_hz = 30.e3
+        self.frac_err_threshold_imaging_pid = 0.02  # servo tolerance (code-99: 0.005 is below the APD noise, 96793)
         # (retry of the suspicious 89440: agrees within 0.6 / 1.8 mV, contrast +6 %)
         # APD readout calibration, run 89746 (sigma_z 7 pt, t_pi #89744), python -m kexp.analysis.apd_state_mapping --degree 1
         # (curvature resolved in 89746: deg-2 midpoint 0.691 +/- 0.055, 3.5 sigma; degree 1 kept per the standing procedure)
