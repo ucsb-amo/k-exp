@@ -55,6 +55,11 @@ class ExptParams(ExptParamsWaxx):
         # self.frequency_detuned_hf_f10 = 
         # self.frequency_detuned_hf_midpoint = -516.5e6 #-504.e6
         self.frequency_detuned_hf_midpoint = -519.5e6 #-504.e6
+        # far-detuned total-atom-number APD read ("number PCI"), user 2026-11-23: midpoint - 1.5 GHz. 1.6 GHz is out of
+        # reach: beat offset 3.2503 GHz needs a 406 MHz beat ref (DDS limit 400 MHz, N = 8); this is offset 3.1503 GHz,
+        # ref 393.8 MHz (beat lock held to 3.2 GHz in #96784). Set point 2.0 V: user after #96808 (midpoint - 1 GHz).
+        self.frequency_detuned_imaging_hf_far = -2019.5e6
+        self.amp_imaging_hf_far = 2.0
 
         # self.frequency_detuned_hf_midpoint = -489.5e6 #176.5 A
 
