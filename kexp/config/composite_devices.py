@@ -447,8 +447,9 @@ IMAGING = CompositeDevice(
             default=_imaging_switch_amp_default,
             readback=lambda ctx: ctx.dds_amplitude("imaging_x_switch"),
             tooltip="DDS amplitude of the switch AO (imaging_x_switch). On sets it "
-                    "back to this default (dds_id); Set sends another value. "
-                    "↺ = the dds_id default."),
+                    "back to this default (dds_id); Set sends another value; "
+                    "Reset to default sends the dds_id default. "
+                    "↺ = the dds_id default (fills the field only)."),
     ),
     ops=(
         Op("on", "Turn on", args=("axis", "detuning", "power"),
@@ -481,6 +482,10 @@ expt.ttl.imaging_shutter_xy.off()
         Op("set_switch_amp", "Set", args=("switch_amp",),
            code="expt.imaging.dds_sw.set_dds(amplitude={switch_amp})",
            tooltip="Switch AO amplitude only; RF switch and shutters untouched."),
+        Op("reset_switch_amp", "Reset to default",
+           code="expt.imaging.dds_sw.set_dds(amplitude=expt.imaging.dds_sw._amplitude_default)",
+           tooltip="Switch AO amplitude back to its dds_id default (imaging_x_switch); "
+                   "RF switch and shutters untouched."),
         Op("set_axis", "Set", args=("axis",), code=IMAGING_SHUTTERS,
            tooltip="Open this axis's shutter, close the other; RF untouched."),
         Op("rf_on", "Turn AO on, leave shutters",
@@ -511,7 +516,7 @@ expt.ttl.imaging_shutter_xy.off()
         FieldRow(("detuning",), ("set_detuning",)),
         FieldRow(("img_type",)),
         FieldRow(("power",), ("set_power",)),
-        FieldRow(("switch_amp",), ("set_switch_amp",)),
+        FieldRow(("switch_amp",), ("set_switch_amp", "reset_switch_amp")),
         Info(_imaging_info),
         Menu(("rf_on", "rf_off", "close_shutters", "pid_ao_off")),
     ),
@@ -553,6 +558,13 @@ def _raman_f_check(value, ctx):
             f"the ±{RAMAN_AO_WINDOW / 1e6:.0f} MHz used so far (RAMAN_AO_WINDOW is not a "
             f"measured bandwidth); diffraction efficiency may be low"))
     return found
+
+
+def _raman_switch_amp_default(ctx):
+    """The Raman switch AO's dds_id default amplitude -- what On restores
+    (RamanBeamPair.init restores the switch AO's defaults)."""
+    return _frame_attr(ctx, "dds", "raman_switch", "_amplitude_default",
+                       _frame_attr(ctx, "dds", "raman_switch", "amplitude"))
 
 
 def _raman_info(ctx):
@@ -612,10 +624,19 @@ RAMAN = CompositeDevice(
                     "at dark + p x (max - dark) (v_pd_dds0/1_dark, v_pd_dds0/1_balanced_max); "
                     "AOs at their default amplitudes. "
                     "↺ = ExptParams fraction_power_raman."),
+        Arg("switch_amp", "Switch AO amp", decimals=3, step=0.01,
+            minimum=0., maximum=1.,
+            default=_raman_switch_amp_default,
+            readback=lambda ctx: ctx.dds_amplitude("raman_switch"),
+            tooltip="DDS amplitude of the Raman switch AO (raman_switch). On sets it "
+                    "back to this default (dds_id); Set sends another value; "
+                    "Reset to default sends the dds_id default. "
+                    "↺ = the dds_id default (fills the field only)."),
     ),
     ops=(
         Op("on", "Turn on", args=("f", "p"),
-           tooltip="AOs to ARTIQ, raman.init(f, p) (both AOs set + on), shutter open, "
+           tooltip="AOs to ARTIQ, raman.init(f, p) (both AOs set + on, switch AO back to "
+                   "its dds_id frequency and amplitude), shutter open, "
                    f"{T_RAMAN_SHUTTER * 1e3:g} ms, switch AO on.",
            code=f"""
 {RAMAN_AO_CHECK}
@@ -644,6 +665,14 @@ if s0 == 0:
 if s1 == 0:
     expt.raman.dds1.off()
 """),
+        Op("set_switch_amp", "Set", args=("switch_amp",),
+           code="expt.raman.dds_sw.set_dds(amplitude={switch_amp})",
+           tooltip="Switch AO amplitude only; its on/off state, the shutter and the "
+                   "two AOs untouched."),
+        Op("reset_switch_amp", "Reset to default",
+           code="expt.raman.dds_sw.set_dds(amplitude=expt.raman.dds_sw._amplitude_default)",
+           tooltip="Switch AO amplitude back to its dds_id default (raman_switch); "
+                   "its on/off state, the shutter and the two AOs untouched."),
         Op("switch_on", "Turn AO on only", code="expt.raman.on()"),
         Op("switch_off", "Turn AO off only", code="expt.raman.off()"),
         Op("shutter_open", "Open shutter only", code="expt.ttl.raman_shutter.on()"),
@@ -663,6 +692,7 @@ if s1 == 0:
         Buttons(("on", "off"), main=True),
         FieldRow(("f",), ("set",)),
         FieldRow(("p",), ("set",)),
+        FieldRow(("switch_amp",), ("set_switch_amp", "reset_switch_amp")),
         Info(_raman_info),
         Menu(("switch_on", "switch_off", "shutter_open", "shutter_close")),
     ),
