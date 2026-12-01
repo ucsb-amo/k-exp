@@ -43,10 +43,8 @@ Use from a notebook::
 
 from __future__ import annotations
 
-import ast
 import datetime
 import math
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -351,37 +349,13 @@ def fit_pid2_vs_pid1(ad) -> TweezerPidCal:
 
 # ---- the file edit -------------------------------------------------------------
 
-def _line_re(name):
-    from waxx.calibration.precision import NUM_RE
-    return re.compile(rf"^{name}\s*=\s*(?P<lit>{NUM_RE})\s*(?:#.*)?$")
-
-
 def read_calibration_literals(text: Optional[str] = None) -> dict:
     """{name: (line index, literal text)} for the one active module-level
     assignment of each constant. Raises ValueError when there is not exactly one."""
+    from waxx.calibration.constants_file import read_literals
     if text is None:
         text = calibration_file().read_bytes().decode("utf-8")
-    lines = text.splitlines()
-    out = {}
-    for name in (SLOPE_NAME, INTERCEPT_NAME):
-        pat = _line_re(name)
-        hits = [(i, m.group("lit")) for i, ln in enumerate(lines) if (m := pat.match(ln))]
-        if len(hits) != 1:
-            raise ValueError(f"{len(hits)} active '{name} = <number>' lines (need exactly one)")
-        out[name] = hits[0]
-    return out
-
-
-def _module_values(text) -> dict:
-    """The value each constant ends up with when the module runs (last
-    module-level assignment), from the source text."""
-    vals = {}
-    for node in ast.parse(text).body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
-                and isinstance(node.targets[0], ast.Name) \
-                and node.targets[0].id in (SLOPE_NAME, INTERCEPT_NAME):
-            vals[node.targets[0].id] = ast.literal_eval(node.value)
-    return vals
+    return read_literals(text, (SLOPE_NAME, INTERCEPT_NAME))
 
 
 def write_calibration(cal: TweezerPidCal, *, date: Optional[str] = None,
@@ -390,56 +364,23 @@ def write_calibration(cal: TweezerPidCal, *, date: Optional[str] = None,
     lines commented out in place, new lines below them, tagged #run, date).
     Refuses a flagged result. Returns {written, file, old_lines, new_lines,
     reason}."""
-    from waxx.calibration._lock import file_lock, replace_bytes
+    from waxx.calibration.constants_file import write_constants
     from waxx.calibration.precision import format_value
 
     path = calibration_file()
-    rep = {"written": False, "file": str(path), "old_lines": [], "new_lines": [], "reason": ""}
     if cal.flagged:
-        rep["reason"] = "the result is flagged: " + "; ".join(cal.flags)
-        return rep
+        return {"written": False, "file": str(path), "old_lines": [], "new_lines": [],
+                "reason": "the result is flagged: " + "; ".join(cal.flags)}
     date = date or datetime.date.today().isoformat()
-    with file_lock(path):
-        raw = path.read_bytes()
-        text = raw.decode("utf-8")
-        eol = "\r\n" if "\r\n" in text else "\n"
-        lines = text.split(eol)
-        try:
-            found = read_calibration_literals(text)
-        except ValueError as e:
-            rep["reason"] = str(e)
-            return rep
-        new = {SLOPE_NAME: (cal.slope, cal.slope_unc), INTERCEPT_NAME: (cal.intercept, cal.intercept_unc)}
-        lits = {}
-        # bottom-up, so an insert does not move the other line
-        for name, (idx, old_lit) in sorted(found.items(), key=lambda kv: -kv[1][0]):
-            value, unc = new[name]
-            lit = format_value(value, unc, old_lit)
-            lits[name] = lit
-            old_line = lines[idx]
-            unit = "V/V" if name == SLOPE_NAME else "V"
-            new_line = f"{name} = {lit} # +/- {unc:.2g} {unit} #{cal.run_id}+{PID2_HOLD_RUN}, {date}"
-            lines[idx] = "# " + old_line
-            lines.insert(idx + 1, new_line)
-            rep["old_lines"].insert(0, old_line)
-            rep["new_lines"].insert(0, new_line)
-        new_text = eol.join(lines)
-        got = _module_values(new_text)
-        for name, lit in lits.items():
-            if got.get(name) != float(lit):
-                rep["reason"] = f"verification failed: {name} would be {got.get(name)!r}, not {lit}"
-                return rep
-        if dry_run:
-            rep["reason"] = "dry run"
-            return rep
-        new_raw = new_text.encode("utf-8")
-        replace_bytes(path, new_raw)
-        if path.read_bytes() != new_raw:
-            replace_bytes(path, raw)
-            rep["reason"] = "the file did not read back as written; original restored"
-            return rep
-    rep["written"] = True
-    return rep
+    tag = f"#{cal.run_id}+{PID2_HOLD_RUN}, {date}"
+
+    def new_lines(found):
+        return {name: (format_value(value, unc, found[name][1]), f"# +/- {unc:.2g} {unit} {tag}")
+                for name, value, unc, unit in ((SLOPE_NAME, cal.slope, cal.slope_unc, "V/V"),
+                                               (INTERCEPT_NAME, cal.intercept, cal.intercept_unc, "V"))}
+
+    return write_constants(path, (SLOPE_NAME, INTERCEPT_NAME), new_lines, read=read_calibration_literals,
+                           dry_run=dry_run)
 
 
 # ---- entry points ----------------------------------------------------------------

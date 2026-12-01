@@ -26,10 +26,8 @@ kexp/calibrations/beatlock.py (beatlock_settle_*) only when no flag is raised.
 """
 from __future__ import annotations
 
-import ast
 import datetime
 import math
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -216,78 +214,37 @@ def fit_settle(runs: list) -> SettleCal:
 
 # ---- write-back --------------------------------------------------------------------
 
-def _line_re(name):
-    return re.compile(rf"^{name}\s*=\s*(?P<lit>[^#]+?)\s*(?:#.*)?$")
-
-
 def read_literals(text: str) -> dict:
-    lines = text.splitlines()
-    out = {}
-    for name in WRITTEN_NAMES:
-        hits = [(i, m.group("lit")) for i, ln in enumerate(lines) if (m := _line_re(name).match(ln))]
-        if len(hits) != 1:
-            raise ValueError(f"{len(hits)} active '{name} = ...' lines (need exactly one)")
-        out[name] = hits[0]
-    return out
+    from waxx.calibration import constants_file
+    return constants_file.read_literals(text, WRITTEN_NAMES, literal=r"[^#]+?", shown="...")
 
 
 def write_calibration(cal: SettleCal, *, date: Optional[str] = None, dry_run=False) -> dict:
-    from waxx.calibration._lock import file_lock, replace_bytes
+    from waxx.calibration.constants_file import write_constants
     from waxx.calibration.precision import format_value
     path = calibration_file()
-    rep = {"written": False, "file": str(path), "old_lines": [], "new_lines": [], "reason": ""}
     if cal.flagged:
-        rep["reason"] = "the result is flagged: " + "; ".join(cal.flags)
-        return rep
+        return {"written": False, "file": str(path), "old_lines": [], "new_lines": [],
+                "reason": "the result is flagged: " + "; ".join(cal.flags)}
     date = date or datetime.date.today().isoformat()
     tag = "#" + "+".join(str(r) for r in cal.run_ids) + f", {date}"
-    with file_lock(path):
-        raw = path.read_bytes()
-        text = raw.decode("utf-8")
-        eol = "\r\n" if "\r\n" in text else "\n"
-        lines = text.split(eol)
-        try:
-            found = read_literals(text)
-        except ValueError as e:
-            rep["reason"] = str(e)
-            return rep
-        new = {
-            "beatlock_settle_cal_runs": (repr(tuple(int(r) for r in cal.run_ids)), None),
+
+    def new_lines(found):
+        return {
+            "beatlock_settle_cal_runs": (repr(tuple(int(r) for r in cal.run_ids)), tag),
             "beatlock_settle_t0": (format_value(cal.t0, cal.t0_unc, found["beatlock_settle_t0"][1]),
-                                   f"# +/- {cal.t0_unc:.2g} s"),
+                                   f"# +/- {cal.t0_unc:.2g} s {tag}"),
             "beatlock_settle_s_per_hz": (format_value(cal.k, cal.k_unc, found["beatlock_settle_s_per_hz"][1]),
-                                         f"# +/- {cal.k_unc:.2g} s/Hz"),
+                                         f"# +/- {cal.k_unc:.2g} s/Hz {tag}"),
         }
-        for name, (idx, _) in sorted(found.items(), key=lambda kv: -kv[1][0]):
-            lit, unc = new[name]
-            old = lines[idx]
-            new_line = f"{name} = {lit} {(unc + ' ') if unc else ''}{tag}"
-            lines[idx] = "# " + old
-            lines.insert(idx + 1, new_line)
-            rep["old_lines"].insert(0, old)
-            rep["new_lines"].insert(0, new_line)
-        new_text = eol.join(lines)
-        vals = {}
-        for node in ast.parse(new_text).body:
-            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) \
-                    and node.targets[0].id in WRITTEN_NAMES:
-                vals[node.targets[0].id] = ast.literal_eval(node.value)
+
+    def check(vals):
         if abs(vals.get("beatlock_settle_s_per_hz", math.nan) - cal.k) > 0.05 * abs(cal.k) \
                 or tuple(vals.get("beatlock_settle_cal_runs", ())) != tuple(cal.run_ids):
-            rep["reason"] = f"verification failed: {vals}"
-            return rep
-        if dry_run:
-            rep["reason"] = "dry run"
-            rep["text"] = new_text
-            return rep
-        new_raw = new_text.encode("utf-8")
-        replace_bytes(path, new_raw)
-        if path.read_bytes() != new_raw:
-            replace_bytes(path, raw)
-            rep["reason"] = "the file did not read back as written; original restored"
-            return rep
-    rep["written"] = True
-    return rep
+            return f"verification failed: {vals}"
+        return None
+
+    return write_constants(path, WRITTEN_NAMES, new_lines, read=read_literals, check=check, dry_run=dry_run)
 
 
 def calibrate_runs(run_ids, *, write_back=False, out=print) -> SettleCal:
