@@ -1,6 +1,6 @@
 """Coverage of rabi_pi_time's uncertainty on synthetic flops with a known pi time.
 
-Run: ``python -m kexp.analysis.calibrations.coverage_study_rabi_pi_time`` (about
+Run: ``python k-exp/tests/coverage_study_rabi_pi_time.py`` (about
 17 minutes on kong: 21 x 300 fits, three decay models each). Deterministic: seed s of case c is numpy default_rng(1000*c + s).
 
 For each case and each ``noise`` mode of waxa's fit_rabi it fits N_SEEDS
@@ -18,7 +18,7 @@ Not a model of every real data set; a check that the error bars the analysis
 writes are calibrated where the truth is known.
 
 Writes nothing and contacts nothing. It does import more of the lab than it
-uses: importing this package runs kexp/analysis/__init__ (feedback,
+uses: importing kexp.analysis.calibrations runs kexp/analysis/__init__ (feedback,
 rabi_posterior), which imports the kexp.base mixin modules, and those import
 kexp.config.ip, which reads the device db file (and builds kexp's server_talk).
 No device, client or connection is made.

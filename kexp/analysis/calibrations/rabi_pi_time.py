@@ -28,8 +28,8 @@ is NOT changed: its own default stays ``noise="auto"`` ("sem" when there are
 repeats), for every other caller. The choice here is by the coverage of the
 reported uncertainty on synthetic flops with a known pi time (an honest error
 bar has pull std ~1, ~68 % of pulls within 1 sigma, ~95 % within 2). The study
-is ``coverage_study_rabi_pi_time.py`` in this package (seeds and cases in it;
-``python -m kexp.analysis.calibrations.coverage_study_rabi_pi_time``); its
+is ``tests/coverage_study_rabi_pi_time.py`` in this repo (seeds and cases in it;
+``python k-exp/tests/coverage_study_rabi_pi_time.py``); its
 output, 2026-10-09, 300 seeds per row:
 
     case                     noise         n fail pull std  robust  |p|<1  |p|<2  bias %  rms %
