@@ -2,6 +2,7 @@ from artiq.experiment import kernel, portable, rpc, TInt32, TInt64, TArray, TFlo
 import numpy as np
 from numpy import int64
 from kexp.util.artiq.async_print import aprint
+from waxa.analysis.pulse_times import draw_t_raman_pulse_list
 
 #: State-dependent read: the kernel adds d = READ_TWIST_SIGN * p.read_twist_per_sz * hz to its
 #: z-rotation angle alpha_z (hz: the hypothesis' z after the pulse, at the read), the same sense as
@@ -1202,26 +1203,6 @@ def new_t_raman_pulse_seed(t_raman_pulse_seed):
         if seed == 0:
             seed = 1
     return seed
-
-
-def draw_t_raman_pulse_list(seed, N_pulses, t_raman_pi_pulse,
-                            t_raman_pulse_min_frac_pi,
-                            t_raman_pulse_max_frac_pi):
-    """Raman pulse times for one shot, as a pure function of `seed`.
-
-    Each pulse is drawn independently, uniform in
-    [min_frac_pi, max_frac_pi] * t_raman_pi_pulse, then rounded to whole ns so
-    that kernel delays and the mu conversion in compute_t_between_pulses_mu
-    agree exactly with the values saved to data.t_raman_pulse. Equal seeds give
-    identical lists, so repeating (or scanning) a seed replays the same pulse
-    sequence.
-    """
-    t_pi = float(t_raman_pi_pulse)
-    rng = np.random.default_rng(int(seed))
-    t_list = rng.uniform(float(t_raman_pulse_min_frac_pi) * t_pi,
-                         float(t_raman_pulse_max_frac_pi) * t_pi,
-                         int(N_pulses))
-    return np.round(t_list * 1.e9) * 1.e-9
 
 
 def draw_t_raman_pulse_list_blocks(seed, N_pulses, t_raman_pi_pulse,
