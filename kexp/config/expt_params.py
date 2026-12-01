@@ -447,7 +447,10 @@ class ExptParams(ExptParamsWaxx):
 
         # self.frequency_raman_transition = 41.25e6 # 57 G 1,-1 to 1,0
 
-        self.frequency_raman_transition_1m1_2m2 = 147.2593e6 #76037 2026-8-20
+        # self.frequency_raman_transition_1m1_2m2 = 147.2593e6 #76037 2026-8-20
+        self.frequency_raman_transition_1m1_2m2 = 147.277083e6 #97890+#97891, 2026-11-26  # Ramsey pair (300 ms hold prep, 17 x 7 gaps 20-250 us, t_pi 8.229 us), pair rule PASS (chi2 8.26/6, worst 1.63 SE; D +2.76 SE, lock shift +24.7 MHz < 30): 147277083.3 +/- 84.6 Hz; +163 Hz vs #97036 (agrees). Locks PASS vs 49.6265 GHz. Unmeasured: density shift, 60 Hz field at the fixed line-trigger phase. Contrast-decay sigma_f 1.10 +/- 0.15 kHz (label). Organizer-2 write-back (measured + trusted rule).
+        # self.frequency_raman_transition_1m1_2m2 = 147.27692e6 #97036, 2026-11-25  # dark (Ramsey) line, 182 A: F_C + 17.62 +/- 0.37 kHz from 147.2593 MHz, physics-gated (GATE_F2M2_STEP2_READ); sign confirmed by the pre-registered test in #97047. Unmeasured: density shift (model -0.5 to -1.3 kHz, so the zero-density line is likely 0.5-1.3 kHz higher), 60 Hz field at the fixed line-trigger phase. The pulsed (light-on) line sat ~3.2 kHz higher (#97029). Written back on the user's rule 11-25 (measured + trusted values)
+        self.t_raman_pi_pulse_1m1_2m2 = 8.229e-06 #97047, 2026-11-25  # |1,-1> -> |2,-2> Raman pi time at fraction_power_raman 0.25, driven at the line above: rate 1/(2f), f 60.76 +/- 1.21 kHz, +/- 0.164 us (SEs x1.13 synthetic-coverage scale), chi2r 1.68; physics-gated (GATE_F2M2_STEP3_READ). New key: nothing reads it yet (the f2m2_* experiments pin their own values). Programmed pulse = this + t_raman_pulse_offset
         # self.frequency_raman_transition = 119.4636e6 #89435
         # self.frequency_raman_transition = 119.46388e6 #89768, 2026-10-29  # Ramsey 13 x 5, +/- 73 Hz, Raman lock 43.17 GHz
         # self.frequency_raman_transition = 119.463528e6 #89967, 2026-10-29  # Ramsey 13 x 5, +/- 130 Hz (-347 Hz vs #89934 at 20:33), Raman lock 45.98 GHz
@@ -603,6 +606,7 @@ class ExptParams(ExptParamsWaxx):
         # fit through the origin, +/- 0.129 (6.4 %), chi2/dof 1.54/2; f = 10.1 .. 52.0 kHz
         # (kexp.analysis.calibrations.lightshift_apd.multipulse; 1.898 #96789 agrees, +0.4 SE)
         self.slope_imaging_lightshift_per_v_per_t = 2.000  # Hz per (V/s) +/- 0.129 #96799, 2026-11-23
+        self.slope_imaging_lightshift_per_v_per_t_1m1_2m2 = 2.5846  # Hz per (V/s) +/- 0.1173 #97925+#97929+#97927, 2026-11-26: |1,-1>-|2,-2> pair (f2m2 track B2; NOTHING READS THIS KEY yet). Fitted s = LS / R INCLUDING the 1.324 dispersive-spot factor (plan C8: not s / 1.324); fit through the origin over 3 servo labels 30/37/45 kHz (LS +29.20 / +36.06 / +43.67 kHz), chi2 0.01/2, p 0.997; imaging detuning -644.6 MHz, SLM phase-dot mask 0.37 pi. Organizer-2 write-back (measured + trusted rule)
         # The slope above holds for the SLM FLAT (mask dimension 0, phase 0: what setup_slm writes for absorption
         # imaging; 96798/96800 left the SLM as the absorption run before them set it). With the DISPERSIVE phase spot
         # (16 um, 0.37 pi, at SLM px (1128, 827): dimension_slm_mask 16e-6, phase_slm_mask 0.37 pi #96096) the slope
