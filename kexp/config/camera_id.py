@@ -74,6 +74,8 @@ class camera_frame(camera_frame_waxx):
                                     exposure_time_fluor = 1.e-3, amp_fluorescence=0.5,
                                     exposure_time_abs = 19.e-6, amp_absorption = 0.248,
                                     exposure_time_dispersive = 100.e-6, amp_dispersive = 0.248,
+                                    # magnification=0.75 (BaslerParams default, unverified)
+                                    magnification=24.67, #101333-101338, 2026-12-01  # +/- 0.72: 3.45 um / 0.1398 um/px at the atoms, tweezer spot 98.67 +/- 0.27 px/MHz vs Andor cloud 17.26 +/- 0.27 px/MHz at magnification 20.02. Effective, for the tweezer spot: assumes this camera is focused on the atom plane; the 3.45 um pixel is the default, unchecked for this camera
                                     trigger_source='Line2',
                                     trigger_ttl=_ttl.mot_basler_trigger)
 

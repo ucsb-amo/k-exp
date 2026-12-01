@@ -65,10 +65,17 @@ F_NCE_MIN = 76.e6
 # X_PER_F_NCE = 1.8347e-11 # +/- 0.097e-11 m/Hz #87558-87562, 2026-10-21
 # Slope measured at 75.0-75.8 MHz, between the two branches, on the Andor at 0.976 um/px. Offsets scaled with the slope,
 # so every x = 0 frequency and every commanded tone is unchanged; only the um scale moves.
-X_TO_F_OFFSET_CE = 0.0013388522 * (1.620 / 1.8347) #90586-90589, 2026-10-31
-X_TO_F_OFFSET_NCE = -0.0014003160 * (1.620 / 1.8347) #90586-90589, 2026-10-31
-X_PER_F_CE = -1.620e-11 # +/- 0.034e-11 m/Hz #90586-90589, 2026-10-31
-X_PER_F_NCE = 1.620e-11 # +/- 0.034e-11 m/Hz #90586-90589, 2026-10-31
+# X_TO_F_OFFSET_CE = 0.0013388522 * (1.620 / 1.8347) #90586-90589, 2026-10-31
+# X_TO_F_OFFSET_NCE = -0.0014003160 * (1.620 / 1.8347) #90586-90589, 2026-10-31
+# X_PER_F_CE = -1.620e-11 # +/- 0.034e-11 m/Hz #90586-90589, 2026-10-31
+# X_PER_F_NCE = 1.620e-11 # +/- 0.034e-11 m/Hz #90586-90589, 2026-10-31
+# 2026-12-01: tones 74.2-75.8 MHz (no cloud seen at 75.8 MHz, slope the same without it), 2 ms TOF, on the Andor at magnification
+# 20.02 (0.799 um/px, #101314): 17.26 +/- 0.27 px/MHz. Error = fit 0.022e-11 and magnification 0.034e-11 in quadrature.
+# Offsets scaled with the slope as before, so every x = 0 frequency is unchanged; a move given in um now takes 1.174x the tone step.
+X_TO_F_OFFSET_CE = 0.0013388522 * (1.380 / 1.8347) #101333-101338, 2026-12-01
+X_TO_F_OFFSET_NCE = -0.0014003160 * (1.380 / 1.8347) #101333-101338, 2026-12-01
+X_PER_F_CE = -1.380e-11 # +/- 0.040e-11 m/Hz #101333-101338, 2026-12-01
+X_PER_F_NCE = 1.380e-11 # +/- 0.040e-11 m/Hz #101333-101338, 2026-12-01
 
 from waxx.control.tweezer.tweezer_xmesh import tweezer_xmesh as mesh
 tweezer_xmesh = mesh(F_CE_MAX,F_CE_MIN,F_NCE_MAX,F_NCE_MIN,X_TO_F_OFFSET_CE,X_TO_F_OFFSET_NCE,X_PER_F_CE,X_PER_F_NCE)
