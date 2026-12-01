@@ -38,7 +38,7 @@ Run files (each imports its base from its own directory):
 `bench/timing_bench_g15.py` is the 2026-09-29 timing bench with a `BENCH_GRID` environment knob
 (`bench_batch_g15.sh "16 14 12 10"` ran 85431–85434: floor 14 µs at 15 points; `bench_analyze.py` summarizes).
 
-## Analysis (`analysis/`)
+## Analysis (analysis repo, `analysis/feedback/alias_grid/`; moved there unchanged 2026-12-01)
 
 All read-only on run data; they write their outputs next to themselves, so run them from a copy in an outputs
 folder, not from here.
