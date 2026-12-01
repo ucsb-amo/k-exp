@@ -2,7 +2,7 @@
 
 ``calibrate(ad, key, state='1m1')`` fits the TOF-arm cells (kind 2) of the given state: absorbed signal = the clipped-OD
 sum in the run's one fixed box vs the Andor read detuning, model A / (1 + 4 ((d - d0)/w)^2) + c, every shot, noise =
-the pooled within-cell SD. Fit code and acceptance rule: ``analysis.imaging_lines.base.models`` (depth > 5 SE,
+the pooled within-cell SD. Fit code and acceptance rule: ``waxa.analysis.imaging_lines.models`` (depth > 5 SE,
 chi2r < 3, 4 <= w <= 40 MHz, d0 inside the window by w/2); the same code the reader and the synthetic check use.
 
 The value is the centre in Hz (the units of frequency_detuned_hf_f1m1 / frequency_detuned_hf_f2m2). A fit that fails
@@ -13,8 +13,6 @@ when nothing that pins the key is running (gate C2, GATE_INSITU_DESIGN.md).
 from __future__ import annotations
 
 import math
-import os
-import sys
 
 import numpy as np
 
@@ -22,13 +20,10 @@ from waxx.calibration.record import CalResult
 
 METHOD = "imaging_line_tof: Lorentzian + floor to the TOF arm (clipped OD sum, fixed box)"
 TOF_COVERAGE = 1.15   # TOF-arm pull SD in the synthetic check (insitu_loss_plan.md, fixed before data)
-_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[os.pardir] * 4))   # the workspace root
 
 
 def _imports():
-    if _ROOT not in sys.path:
-        sys.path.insert(0, _ROOT)
-    from analysis.imaging_lines.base import models, reduce
+    from waxa.analysis.imaging_lines import models, reduce
     return models, reduce
 
 
