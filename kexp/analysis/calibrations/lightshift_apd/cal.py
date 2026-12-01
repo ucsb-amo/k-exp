@@ -21,6 +21,7 @@ import json
 import argparse
 import numpy as np
 from waxa import atomdata
+from waxa.analysis.lightshift.apd_slope import apd_rate_table, bracket_rates, rate_at, slope_fit, wlinfit
 from waxa.analysis.lightshift.ramsey_phase import ramsey_light_shift
 
 OUT = os.getcwd()   # results go here; set by --out (main) or by assigning OUT
@@ -28,34 +29,11 @@ T_PRIMARY = 100e-6
 S_OLD = 2.993175961841646
 
 
-def wlinfit(x, y, s):
-    """Weighted y = a x + b. Returns (a, b), cov, chi2, dof."""
-    w = 1.0 / s**2
-    A = np.vstack([x, np.ones_like(x)]).T
-    cov = np.linalg.inv(A.T @ (A * w[:, None]))
-    p = cov @ (A.T @ (w * y))
-    r = (y - A @ p) / s
-    return p, cov, float(np.sum(r**2)), len(x) - 2, r
-
-
 def apd_run(rid):
     ad = atomdata(rid, roi_id='auto', lite=False)
-    names = list(ad.xvarnames)
-    i_amp, i_t = names.index('amp_imaging'), names.index('t_img_pulse')
-    amp_all = np.asarray(ad.xvars[i_amp], float)
-    t_vals = np.asarray(ad.xvars[i_t], float)
-    vpt = np.asarray(ad.data.v_per_t, float).reshape(len(amp_all), len(t_vals))
-    vd = np.asarray(ad.data.v_dark, float).ravel()
-    n_nan = int(np.sum(~np.isfinite(vpt)))
-    amps = np.unique(amp_all)
-    mean = np.array([[np.nanmean(vpt[amp_all == a, j]) for j in range(len(t_vals))] for a in amps])
-    sem = np.array([[np.nanstd(vpt[amp_all == a, j], ddof=1) / np.sqrt(np.sum(np.isfinite(vpt[amp_all == a, j])))
-                     for j in range(len(t_vals))] for a in amps])
-    fits = {}
-    for j, t in enumerate(t_vals):
-        p, cov, chi2, dof, r = wlinfit(amps, mean[:, j], sem[:, j])
-        fits[float(t)] = dict(p=p, cov=cov, chi2=chi2, dof=dof, maxres=float(np.max(np.abs(r))))
-    print(f"\n=== APD run {rid}: {vpt.size} shots, {n_nan} NaN; v_dark mean {np.nanmean(vd)*1e3:.2f} mV, "
+    r = apd_rate_table(ad)
+    fits, vd = r['fits'], r['vdark']
+    print(f"\n=== APD run {rid}: {r['n_shots']} shots, {r['n_nan']} NaN; v_dark mean {np.nanmean(vd)*1e3:.2f} mV, "
           f"SD {np.nanstd(vd)*1e3:.2f} mV")
     for t, f in fits.items():
         a, b = f['p']
@@ -66,13 +44,11 @@ def apd_run(rid):
     for t, f in fits.items():
         print(f"  slope ratio t {t*1e6:.0f} / 100 us: {f['p'][0]/a0:.4f} +/- "
               f"{np.sqrt(f['cov'][0,0]/a0**2 + fits[T_PRIMARY]['cov'][0,0]*f['p'][0]**2/a0**4):.4f}")
-    return dict(rid=rid, amps=amps, t=t_vals, mean=mean, sem=sem, fits=fits, vdark=vd)
+    return dict(rid=rid, **r)
 
 
 def vpt_at(apd, amp, t=T_PRIMARY):
-    f = apd['fits'][t]
-    J = np.array([amp, 1.0])
-    return float(J @ f['p']), float(np.sqrt(J @ f['cov'] @ J))
+    return rate_at(apd, amp, t)
 
 
 def lock_line(ad):
@@ -133,32 +109,14 @@ def ls_run(rid):
     return dict(rid=rid, amps=amps, f=f, e=e)
 
 
-def slope_fit(x, sx, y, sy, intercept=False):
-    S = np.sum(x * y) / np.sum(x * x)
-    b = 0.0
-    for _ in range(20):
-        s = np.sqrt(sy**2 + (S * sx)**2)
-        if intercept:
-            p, cov, chi2, dof, _ = wlinfit(x, y, s)
-            S, b = p
-        else:
-            w = 1 / s**2
-            S = np.sum(w * x * y) / np.sum(w * x * x)
-            cov = np.array([[1 / np.sum(w * x * x)]])
-            chi2 = float(np.sum(((y - S * x) / s)**2)); dof = len(x) - 1
-    return S, b, cov, chi2, dof
-
-
 def main(rb, rl, ra):
     ls = ls_run(rl)   # first, so the pi time / resonance check is at the top of the output
     before, after = apd_run(rb), apd_run(ra)
     x, sx, rows = [], [], []
     print(f"\n=== v/t at the light-shift amps (t {T_PRIMARY*1e6:.0f} us fits)")
-    for a in ls['amps']:
-        vb, eb = vpt_at(before, a); va, ea = vpt_at(after, a)
-        drift = 0.5 * (va - vb)
-        xm = 0.5 * (vb + va); sm = np.sqrt(0.25 * (eb**2 + ea**2) + drift**2)
-        print(f"  amp {a:.2f}: before {vb:.1f} +/- {eb:.1f}, after {va:.1f} +/- {ea:.1f} V/s "
+    for b in bracket_rates(before, after, ls['amps'], T_PRIMARY):
+        vb, eb, va, ea, xm, sm = (b[k] for k in ('before', 'before_err', 'after', 'after_err', 'mean', 'err'))
+        print(f"  amp {b['amp']:.2f}: before {vb:.1f} +/- {eb:.1f}, after {va:.1f} +/- {ea:.1f} V/s "
               f"(after-before {va-vb:+.1f} = {100*(va-vb)/vb:+.2f} %) -> {xm:.1f} +/- {sm:.1f}")
         x.append(xm); sx.append(sm)
     x, sx = np.array(x), np.array(sx)

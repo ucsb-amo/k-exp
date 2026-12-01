@@ -29,8 +29,8 @@ import sys
 import json
 import argparse
 import numpy as np
-from scipy.optimize import curve_fit
 from waxa import atomdata
+from waxa.analysis.lightshift import apd_slope
 from waxa.analysis.ramsey.phase_scan import ramsey_phase_scan
 from . import cal as ac
 
@@ -66,27 +66,9 @@ def ls_scan(rid):
 
 def unwrap(ls):
     amps, cfgs, ph, eph = ls['amps'], ls['cfgs'], ls['ph'], ls['eph']
-    j1, j2 = cfgs.index(1), cfgs.index(2)
-    phu = np.full_like(ph, np.nan)
-    flag = np.zeros(ph.shape, bool)
-    for i, a in enumerate(amps):
-        phu[i, j1] = ph[i, j1]
-        pred, spred = 4 * ph[i, j1], 4 * eph[i, j1]
-        for j, c in enumerate(cfgs):
-            if c == 1:
-                continue
-            n = np.round((pred - ph[i, j]) / (2 * np.pi))
-            phu[i, j] = ph[i, j] + 2 * np.pi * n
-            sc = np.hypot(spred, eph[i, j])
-            if spred > np.pi / 3 or abs(phu[i, j] - pred) > 3 * sc:
-                flag[i, j] = True
-        # cross-check from the 1 x 20 us config
-        for j, c in enumerate(cfgs):
-            if c == 3:
-                n2 = np.round((phu[i, j2] - ph[i, j]) / (2 * np.pi))
-                if not np.isclose(ph[i, j] + 2 * np.pi * n2, phu[i, j]):
-                    print(f"  !! amp {a:.2f} cfg {c}: branch from cfg 2 differs from the one from cfg 1 -> AMBIGUOUS")
-                    flag[i, j] = True
+    phu, flag, mismatches = apd_slope.unwrap_by_on_time(ph, eph, cfgs, t_on=T_ON, base=1, check=(2, 3))
+    for i, c in mismatches:
+        print(f"  !! amp {amps[i]:.2f} cfg {c}: branch from cfg 2 differs from the one from cfg 1 -> AMBIGUOUS")
     print("\n  phase shift (rad, unwrapped) and naive f = phi/(2 pi T_on):")
     for i, a in enumerate(amps):
         row = []
@@ -110,50 +92,29 @@ def contrast(ls):
 
 def edge_fits(ls, phu, flag):
     amps, cfgs, eph = ls['amps'], ls['cfgs'], ls['eph']
-    T = np.array([T_ON[c] for c in cfgs]); Kc = np.array([K[c] for c in cfgs], float)
+    fits, g = apd_slope.edge_fits(amps, cfgs, phu, eph, flag, t_on=T_ON, n_pulses=K)
     print("\n  (a) per amp: phi/2pi = f T_on + (f delta) K")
-    per = []
-    for i, a in enumerate(amps):
-        m = ~flag[i] & np.isfinite(phu[i])
-        y, s = phu[i, m] / (2 * np.pi), eph[i, m] / (2 * np.pi)
-        A = np.vstack([T[m], Kc[m]]).T
-        w = 1 / s**2
-        cov = np.linalg.inv(A.T @ (A * w[:, None])); p = cov @ (A.T @ (w * y))
-        chi2 = float(np.sum(((y - A @ p) / s)**2)); dof = int(m.sum()) - 2
-        f, c = p; d = c / f
-        ed = abs(d) * np.sqrt(cov[0, 0] / f**2 + cov[1, 1] / c**2 - 2 * cov[0, 1] / (f * c)) if c != 0 else np.nan
-        print(f"  amp {a:.2f}: f = {f/1e3:.2f} +/- {np.sqrt(cov[0,0])/1e3:.2f} kHz, delta = {d*1e9:.0f} +/- "
-              f"{ed*1e9:.0f} ns, chi2/dof {chi2:.2f}/{dof} ({int(m.sum())} configs)")
-        per.append(dict(amp=float(a), f=float(f), f_err=float(np.sqrt(cov[0, 0])), delta=float(d), delta_err=float(ed)))
-    # (b) global
-    ii, jj = np.where(~flag & np.isfinite(phu))
-    y = phu[ii, jj] / (2 * np.pi); s = eph[ii, jj] / (2 * np.pi)
-    def model(X, *q):
-        idx, t, k = X
-        return np.asarray(q[:-1])[idx.astype(int)] * (t + k * q[-1])
-    p0 = [max(r['f'], 1.) for r in per] + [0.]
-    popt, pcov = curve_fit(model, (ii.astype(float), T[jj], Kc[jj]), y, p0=p0, sigma=s, absolute_sigma=True)
-    chi2 = float(np.sum(((y - model((ii.astype(float), T[jj], Kc[jj]), *popt)) / s)**2)); dof = len(y) - len(popt)
-    perr = np.sqrt(np.diag(pcov)); scale = np.sqrt(chi2 / dof) if dof > 0 and chi2 > dof else 1.
+    for r in fits:
+        print(f"  amp {r['amp']:.2f}: f = {r['f']/1e3:.2f} +/- {r['f_err']/1e3:.2f} kHz, delta = {r['delta']*1e9:.0f} +/- "
+              f"{r['delta_err']*1e9:.0f} ns, chi2/dof {r['chi2']:.2f}/{r['dof']} ({r['n']} configs)")
+    per = [{k: r[k] for k in ('amp', 'f', 'f_err', 'delta', 'delta_err')} for r in fits]
+    popt, perr = np.append(g['f'], g['delta']), np.append(g['f_err'], g['delta_err'])
+    chi2, dof, scale = g['chi2'], g['dof'], g['scale']
     print(f"\n  (b) global: delta = {popt[-1]*1e9:.0f} +/- {perr[-1]*1e9:.0f} ns, chi2/dof {chi2:.2f}/{dof}"
           + (f" (errors x{scale:.2f} if scaled: +/- {perr[-1]*scale*1e9:.0f} ns)" if scale > 1 else ""))
     for i, a in enumerate(amps):
         print(f"      amp {a:.2f}: f = {popt[i]/1e3:.2f} +/- {perr[i]/1e3:.2f} kHz"
               + (f" (scaled +/- {perr[i]*scale/1e3:.2f})" if scale > 1 else ""))
-    return per, dict(f=popt[:-1], f_err=perr[:-1], delta=float(popt[-1]), delta_err=float(perr[-1]),
-                     chi2=chi2, dof=dof, scale=float(scale))
+    return per, g
 
 
 def apd_edge(apd):
     print(f"\n  APD edge, run {apd['rid']}: v = r (t + delta_APD) per amp")
     out = []
-    for i, a in enumerate(apd['amps']):
-        t = np.asarray(apd['t'], float)
-        v, sv = apd['mean'][i] * t, apd['sem'][i] * t
-        p, cov, chi2, dof, _ = ac.wlinfit(t, v, sv)
-        d = p[1] / p[0]; ed = abs(d) * np.sqrt(cov[1, 1] / p[1]**2 + cov[0, 0] / p[0]**2 - 2 * cov[0, 1] / (p[0] * p[1]))
-        print(f"    amp {a:.2f}: r = {p[0]:.1f} V/s, delta_APD = {d*1e9:.0f} +/- {ed*1e9:.0f} ns, chi2/dof {chi2:.2f}/{dof}")
-        out.append(dict(amp=float(a), delta=float(d), delta_err=float(ed)))
+    for r in apd_slope.apd_edge_fits(apd):
+        print(f"    amp {r['amp']:.2f}: r = {r['rate']:.1f} V/s, delta_APD = {r['delta']*1e9:.0f} +/- "
+              f"{r['delta_err']*1e9:.0f} ns, chi2/dof {r['chi2']:.2f}/{r['dof']}")
+        out.append({k: r[k] for k in ('amp', 'delta', 'delta_err')})
     return out
 
 
@@ -166,17 +127,15 @@ def main(rb, rl, ra):
     eb, ea = apd_edge(before), apd_edge(after)
     x, sx = [], []
     print(f"\n=== v/t at the light-shift amps ({ac.T_PRIMARY*1e6:.0f} us fits, bracket mean + drift term)")
-    for a in ls['amps']:
-        vb, e_b = ac.vpt_at(before, a); va, e_a = ac.vpt_at(after, a)
-        drift = 0.5 * (va - vb)
-        xm = 0.5 * (vb + va); sm = np.sqrt(0.25 * (e_b**2 + e_a**2) + drift**2)
-        print(f"  amp {a:.2f}: before {vb:.1f}, after {va:.1f} V/s ({100*(va-vb)/vb:+.2f} %) -> {xm:.1f} +/- {sm:.1f}")
+    for b in apd_slope.bracket_rates(before, after, ls['amps'], ac.T_PRIMARY):
+        vb, va, xm, sm = (b[k] for k in ('before', 'after', 'mean', 'err'))
+        print(f"  amp {b['amp']:.2f}: before {vb:.1f}, after {va:.1f} V/s ({100*(va-vb)/vb:+.2f} %) -> {xm:.1f} +/- {sm:.1f}")
         x.append(xm); sx.append(sm)
     x, sx = np.array(x), np.array(sx)
-    S, _, cov, chi2, dof = ac.slope_fit(x, sx, glob['f'], glob['f_err'])
+    S, _, cov, chi2, dof = apd_slope.slope_fit(x, sx, glob['f'], glob['f_err'])
     j1 = ls['cfgs'].index(1)
     f1 = ls['ph'][:, j1] / (2 * np.pi * T_ON[1]); e1 = ls['eph'][:, j1] / (2 * np.pi * T_ON[1])
-    S1, _, cov1, chi21, dof1 = ac.slope_fit(x, sx, f1, e1)
+    S1, _, cov1, chi21, dof1 = apd_slope.slope_fit(x, sx, f1, e1)
     print(f"\n=== slope, edge-corrected f (global fit): S = {S:.4f} +/- {np.sqrt(cov[0,0]):.4f} Hz/(V/s), "
           f"chi2/dof {chi2:.2f}/{dof}")
     print(f"    cross-check, config-1 naive f (96789 method): S = {S1:.4f} +/- {np.sqrt(cov1[0,0]):.4f}, "

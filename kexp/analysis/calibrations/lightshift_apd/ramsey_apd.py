@@ -25,8 +25,7 @@ import json
 import argparse
 import numpy as np
 from waxa import atomdata
-from waxa.analysis.lightshift.ramsey_phase import ramsey_light_shift
-from waxa.analysis.ramsey.phase_scan import wrap_phase_shift, DEFAULT_SIGN, DEFAULT_WINDOW_MIN
+from waxa.analysis.lightshift import apd_fringes
 
 C_REF, C_LIT = "#2a78d6", "#eb6834"
 REF_KEYS = (("t_ramsey", 1e6, "us"), ("t_raman_pulse", 1e6, "us"), ("frequency_raman_transition", 1.0, "Hz"),
@@ -45,12 +44,6 @@ def _flat(x):
     return np.asarray(x, float).reshape(-1)
 
 
-def _levels(fit):
-    a, o, c = fit.amplitude, fit.offset, fit.cov
-    return (o + a, float(np.sqrt(c[2, 2] + c[0, 0] + 2 * c[0, 2])),
-            o - a, float(np.sqrt(c[2, 2] + c[0, 0] - 2 * c[0, 2])))
-
-
 def _has_onoff(ad):
     return 'with_imaging' in list(ad.xvarnames)
 
@@ -60,13 +53,7 @@ def reference_phases(ref_rid):
     ad = atomdata(ref_rid, roi_id='auto', lite=False)
     if not _has_onoff(ad):
         raise ValueError(f"reference run {ref_rid} has no with_imaging xvar")
-    apd = np.asarray(ad.data.apd, float)
-    out = []
-    for k in range(apd.shape[-1]):
-        ls = ramsey_light_shift(ad, signal=apd[..., k])
-        ref = np.ravel(ls.reference_fits)[0]
-        out.append((float(ref.phase), float(ref.phase_err), bool(ref.ok)))
-    return ad, out
+    return ad, apd_fringes.reference_phases(ad, np.asarray(ad.data.apd, float))
 
 
 def lock_line(ad):
@@ -137,29 +124,15 @@ def main(rid, ref_rid=None, out=None):
     fig, axes = plt.subplots(2, 3, figsize=(14, 8))
     print("\n=== light shift per read (raw APD volts)")
     xx = np.linspace(0, 2.5 * np.pi, 300)
-    for k in range(n_reads):
-        if ref is None:
-            ls = ramsey_light_shift(ad, signal=apd[..., k], t_pulse=t_pulse)
-            lit = np.ravel(ls.fits)[0]
-            rfit = np.ravel(ls.reference_fits)[0]
-            dphi = float(np.ravel(ls.phase_shift)[0]); edphi = float(np.ravel(ls.phase_shift_err)[0])
-            ref_phase, ref_err = rfit.phase, rfit.phase_err
-        else:
-            ref_phase, ref_err, _ok = ref[k]
-            ls = ramsey_light_shift(ad, signal=apd[..., k], t_pulse=t_pulse, reference_phase=ref_phase)
-            lit = np.ravel(ls.fits)[0]
-            rfit = None
-            dphi = float(wrap_phase_shift(DEFAULT_SIGN * (lit.phase - ref_phase), DEFAULT_WINDOW_MIN))
-            edphi = float(np.hypot(lit.phase_err, ref_err))
-        f = dphi / (2 * np.pi * t_pulse); ef = edphi / (2 * np.pi * t_pulse)
-        hi, ehi, lo, elo = _levels(lit)
+    for k, d in enumerate(apd_fringes.light_shift_per_read(ad, apd, t_pulse=t_pulse, reference=ref)):
+        lit, rfit = d.pop("fit"), d.pop("reference_fit")
+        f, ef, dphi, edphi, ref_phase = (d[n] for n in ("f_Hz", "f_err_Hz", "dphi", "dphi_err", "ref_phase"))
+        hi, ehi, lo, elo = (d[n] for n in ("V_high", "V_high_err", "V_low", "V_low_err"))
         tag = " (primary)" if k == 0 else ""
         print(f"  read {k+1}{tag:10s}: {f/1e3:6.2f} +/- {ef/1e3:.2f} kHz  (dphi {dphi:+.3f} +/- {edphi:.3f} rad; "
               f"lit fringe high {hi*1e3:.1f} +/- {ehi*1e3:.1f}, low {lo*1e3:.1f} +/- {elo*1e3:.1f} mV; fit ok {lit.ok})"
               + (f"  measured/target {f/f_target:.3f} +/- {ef/f_target:.3f}" if np.isfinite(f_target) else ""))
-        res["reads"].append(dict(read=k + 1, f_Hz=f, f_err_Hz=ef, dphi=dphi, dphi_err=edphi, ref_phase=ref_phase,
-                                 ref_phase_err=ref_err, V_high=hi, V_high_err=ehi, V_low=lo, V_low_err=elo,
-                                 ok=bool(lit.ok)))
+        res["reads"].append(d)
         ax = axes.flat[k]
         fits = [(lit, C_LIT, "imaging pulse on")] + ([(rfit, C_REF, "no light")] if rfit is not None else [])
         for fit, col, lab in fits:

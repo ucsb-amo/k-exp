@@ -14,8 +14,7 @@ are only read. Nothing is written back to the params; the user edits expt_params
 These are NOT registry analyses: there is no calibrate(ad, key) here, so `self.calibrates(...)` and
 `kcal analyses` do not see this subpackage.
 
-NOTE (user, 2026-11-23): these do not really belong in kexp at all. They were moved here from a
-session output folder so the wiki procedure points at code in the repo. A clean-up of kexp.analysis
-is planned (what stays in kexp, what moves to waxa or to the analysis/ repo); treat this location as
-temporary.
+The fits are in waxa.analysis.lightshift (apd_slope, apd_fringes; moved 2026-12-01). What stays here
+is what is specific to this machine: loading the runs, the comparison with ExptParams, the pulse
+settings of the experiments, the printed report and the JSON files.
 """
