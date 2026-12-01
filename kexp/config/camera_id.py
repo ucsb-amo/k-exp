@@ -34,7 +34,8 @@ class camera_frame(camera_frame_waxx):
                                 amp_absorption=.2, exposure_time_abs=10.e-6, em_gain_abs=300.,
                                 amp_fluorescence=0.5, exposure_time_fluor=25.e-6, em_gain_fluor=1.,
                                 amp_dispersive=0.2, exposure_time_dispersive=5.e-6, em_gain_dispersive=300.,
-                                magnification=16.4, # based on run 49189, updated 2025-11-20
+                                # magnification=16.4, # based on run 49189, updated 2025-11-20
+                                magnification=19.27, #101293+101296+101297, 2026-12-01  # +/- 0.47 (fit SE only): zero-field free fall 11.79 +/- 0.29 px/ms^2 set equal to g = 9.79 m/s^2 (0.830 um/px, 16 um pixel); assumes gravity is the only force; user OK
                                 # t_light_only_image_delay=F50.e-3, # 2026-09-23
                                 # t_dark_image_delay=50.e-3, # 2026-09-23
                                 t_light_only_image_delay=30.e-3, # 2026-09-23
