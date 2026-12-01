@@ -15,8 +15,8 @@ import matplotlib as mpl
 import os
 import textwrap
 
-from kexp.util.data.load_atomdata import load_atomdata
-from kexp.analysis.plotting_1d import *
+from waxa import load_atomdata
+from waxa.plotting.plotting_1d import *
 
 #Cost Calculator!
 def getAtomNumber():
