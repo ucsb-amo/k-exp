@@ -15,11 +15,11 @@ class mag_trap(EnvExperiment, Base):
                       camera_select=cameras.xy_basler,
                       save_data=True,)
 
-        self.p.N_repeats = 3
+        self.p.N_repeats = 2
         # self.p.N_repeats = 3000
 
         self.p.t_tof = 10000.e-6
-        # self.xvar('t_tof',np.linspace(5.,10.,10)*1.e-3)
+        self.xvar('t_tof',np.linspace(5.,10.,10)*1.e-3)
         # self.xvar('v_zshim_current_magtrap', np.linspace(0.0,.5,10))
         
         # self.xvar('jeremy',np.linspace(1.,50.,100))
@@ -46,20 +46,20 @@ class mag_trap(EnvExperiment, Base):
 
         # self.xvar('detune_d2_c_mot',np.linspace(-5.,-2.,8))
         
-        # self.xvar('detune_d2_c_mot',np.linspace(-5.,0.,8))
-        # self.xvar('detune_d2_r_mot',np.linspace(-7.,-3.,8))
-        # self.p.detune_d2_r_mot = -6.
-        # self.p.detune_d2_c_mot = -2.5
+        # self.xvar('detune_d2_c_mot',np.linspace(-6.,-4.,12))
+        # self.xvar('detune_d2_r_mot',np.linspace(-4.,-1.,8))
+        self.p.detune_d2_r_mot = -3.5
+        self.p.detune_d2_c_mot = -5.8
         
         # self.xvar('i_mot',np.linspace(13.,30.,20))
         # self.p.i_mot = 20.
 
         # self.xvar('v_zshim_current',np.linspace(0.05,.7,25))
-        # self.xvar('v_xshim_current',np.linspace(0.,3.,8))
+        # self.xvar('v_xshim_current',np.linspace(0.,5.,8))
         # self.xvar('v_yshim_current',np.linspace(0.0,2.5,8))
-        # self.p.v_zshim_current = .45
-        # self.p.v_xshim_current = 2.6
-        # self.p.v_yshim_current = 3.4
+        self.p.v_zshim_current = .42
+        self.p.v_xshim_current = 2.2
+        self.p.v_yshim_current = 0.0
 
         # self.xvar('detune_d2_r_d1cmot',np.linspace(-7.,-1.,15))
         # self.xvar('amp_d2_r_d1cmot',np.linspace(.01,.08,8))
@@ -96,8 +96,8 @@ class mag_trap(EnvExperiment, Base):
         # self.p.pfrac_c_gmramp_end = 0.05
         # self.p.pfrac_r_gmramp_end = 0.5
         
-        # self.xvar('i_magtrap_init',np.linspace(20.,100.,8))
-        # self.i_magtrap_init = 45.
+        # self.xvar('i_magtrap_init',np.linspace(75.,100.,17))
+        self.i_magtrap_init = 91.
 
         # self.xvar('i_magtrap_ramp_end',np.linspace())
 
@@ -115,7 +115,7 @@ class mag_trap(EnvExperiment, Base):
         self.p.t_magtrap_hold = .15
 
         
-        self.p.t_mot_load = .5
+        # self.p.t_mot_load = .5
 
         # self.xvar('amp_imaging',np.linspace(.05,1.75,15))
         # self.p.amp_imaging = .7

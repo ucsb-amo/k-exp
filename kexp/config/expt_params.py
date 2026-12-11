@@ -201,7 +201,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_raman_pi_pulse = 9.247e-06 #96755+#96756, 2026-11-23  # Rabi after the Raman relock (49.8739 GHz), 45 ms ramp + 400 ms hold, weighted mean of the two runs, +/- 0.091 us (organizer P0 pin, written back 11-23 on the user's word)
         # self.t_raman_pi_pulse = 9.038e-06 #96814+#96815, 2026-11-23  # rate 1/(2f), 300 ms hold (45 ms ramp incl.), inverse-variance mean of Andor absorption 9.053 +/- 0.110 us (#96814, chi2r 0.80) and APD PCI read 1 9.027 +/- 0.095 us (#96815, servo on, chi2r 1.19; agree 0.2 sigma), +/- 0.072 us; -2.1 % vs 9.247; 400 ms Rabi #96768 read 9.372 +/- 0.092 (2.2 sigma from #96814)
         # self.t_raman_pi_pulse = 9.294e-06 #98070+#98071, 2026-11-27  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5): 9.139 +/- 0.129 us (98070, chi2/dof 0.87) and 9.553 +/- 0.167 us (98071, chi2r 1.49, errors scaled); pair D +1.96 combined SE (< 2: inverse-variance mean, Rev 19) -> 9.2937 +/- 0.1021 us; +5.8 % (+4.6 SE) vs 8.780 (#97704+#97705, ~12 h earlier, same lock point); contrast 0.244 / 0.198 (morning 0.300 / 0.271). Locks PASS vs 49.6265 GHz (-10.6 / -4.5 MHz). Organizer-2 write-back (user rule: Rabi refit always written back)
-        self.t_raman_pi_pulse = 9.028e-06 #101250+#101251, 2026-12-01  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5), first Rabi pair of lock epoch E5 (reference 51.4895 GHz, relock 04:26; run-mean locks 51.5395 / 51.5520 GHz, +50 / +63 MHz, PASS): 9.000 +/- 0.101 us (101250, chi2/dof 1.09, errors scaled) and 9.058 +/- 0.107 us (101251, chi2/dof 0.81, decay exp); age-weighted pair rule 7 (rabi_pair_r7): D 0.38 -> 9.0278 +/- 0.0752 us; -2.2 % vs 9.230 (#100923+#100924, ~9 h earlier, E4); contrast 0.243 / 0.264. Write-back by the spin-state imaging session (user rule: Rabi refit always written back)
+        self.t_raman_pi_pulse = 8.820e-06 #101351+#101352, 2026-12-01  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5), first Rabi pair of lock epoch E6 (reference 51.6474 GHz, relock 13:31 flipped gain; run-mean locks 51.6392 / 51.5893 GHz, -8 / -58 MHz, PASS; 101351 lock unsettled SD 15.7 MHz): 8.795 +/- 0.086 us (101351, chi2/dof 1.15, errors scaled) and 8.838 +/- 0.076 us (101352, chi2/dof 1.17, decay exp); age-weighted pair rule 7 (rabi_pair_r7): D 0.37 -> 8.8198 +/- 0.0585 us; -2.3 % vs 9.028 (#101250+#101251, ~4 h earlier, E5; 1/Delta predicts ~-0.1 %, residual ~-2.2 % > the 2 % report line); contrast 0.265 / 0.274. Organizer-2 write-back (user rule: Rabi refit always written back)
+        # self.t_raman_pi_pulse = 9.028e-06 #101250+#101251, 2026-12-01  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5), first Rabi pair of lock epoch E5 (reference 51.4895 GHz, relock 04:26; run-mean locks 51.5395 / 51.5520 GHz, +50 / +63 MHz, PASS): 9.000 +/- 0.101 us (101250, chi2/dof 1.09, errors scaled) and 9.058 +/- 0.107 us (101251, chi2/dof 0.81, decay exp); age-weighted pair rule 7 (rabi_pair_r7): D 0.38 -> 9.0278 +/- 0.0752 us; -2.2 % vs 9.230 (#100923+#100924, ~9 h earlier, E4); contrast 0.243 / 0.264. Write-back by the spin-state imaging session (user rule: Rabi refit always written back)
         # self.t_raman_pi_pulse = 9.230e-06 #100923+#100924, 2026-12-01  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5), B7 closing pair (paper datasets, after B7 run A 100922), E4 lock epoch (reference 51.3601 GHz; run-mean locks 51.3388 / 51.3461 GHz, PASS): 9.194 +/- 0.103 us (100923, chi2/dof 1.16, errors scaled) and 9.258 +/- 0.091 us (100924, chi2/dof 0.96); age-weighted pair rule 7 (rabi_pair_r7): D 0.45 -> 9.2302 +/- 0.0699 us; +1.7 % vs 9.072 (#100918+#100919, ~55 min earlier, same epoch; 1.7 combined SE, below the 2.5 'area drift in block' label); contrast 0.24 / 0.259. Paper-dataset run manager write-back (user rule: Rabi refit always written back)
         # self.t_raman_pi_pulse = 9.072e-06 #100918+#100919, 2026-11-30  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5), B7 opening pair (paper datasets, after B3 run 100916 and B7.0 run 100917), E4 lock epoch (reference 51.3601 GHz; run-mean locks 51.3121 / 51.3131 GHz, PASS): 9.024 +/- 0.068 us (100918, chi2/dof 0.46) and 9.195 +/- 0.116 us (100919, chi2/dof 1.56, errors scaled); age-weighted pair rule 7 (rabi_pair_r7): D 1.24 -> 9.0718 +/- 0.0618 us; -1.6 % vs 9.223 (#100907+#100908, ~45 min earlier, same epoch); contrast 0.242 / 0.242. Paper-dataset run manager write-back (user rule: Rabi refit always written back)
         # self.t_raman_pi_pulse = 9.223e-06 #100907+#100908, 2026-11-30  # rate 1/(2f), 300 ms hold (block300 rabi_hold300_b1123_w5), B3 opening pair (paper datasets, after B2 run 100906), E4 lock epoch (reference 51.3601 GHz; run-mean locks 51.3476 / 51.3362 GHz, PASS): 9.206 +/- 0.103 us (100907, chi2/dof 0.81) and 9.239 +/- 0.104 us (100908, chi2/dof 1.03, errors scaled); age-weighted pair rule 7 (rabi_pair_r7): D 0.22 -> 9.2225 +/- 0.0747 us; +0.6 % vs 9.169 (#100894+#100895, ~50 min earlier, same epoch); contrast 0.249 / 0.244. Paper-dataset run manager write-back (user rule: Rabi refit always written back)
@@ -247,10 +248,10 @@ class ExptParams(ExptParamsWaxx):
         self.v_2d_mot_current = 2.42
 
         #MOT
-        self.detune_d2_c_mot = -2.35
+        self.detune_d2_c_mot = -5.8
         self.amp_d2_c_mot = 0.188
 
-        self.detune_d2_r_mot = -5.8
+        self.detune_d2_r_mot = -3.5
         self.amp_d2_r_mot = 0.188
 
         self.detune_d2_c_hmot = -1.7
@@ -264,9 +265,9 @@ class ExptParams(ExptParamsWaxx):
 
         self.i_mot = 23.
 
-        self.v_zshim_current = .15
-        self.v_xshim_current = 2.8
-        self.v_yshim_current = .86
+        self.v_zshim_current = .42
+        self.v_xshim_current = 2.2
+        self.v_yshim_current = 0.0
 
         #D2 CMOT
         self.detune_d2_c_d2cmot = -0.9
@@ -583,8 +584,10 @@ class ExptParams(ExptParamsWaxx):
         self.t_opx_handback_artiq_rtio_delay = 3.e-6 # 2026-09-24, switch-only take-back
         self.t_opx_handback_switch_fall_delay = 2.e-6
 
-        self.frequency_target_405_lock = 741.0928e12
-        self.frequency_target_980_lock = 306.681900e12 + 60e6 # n = 45
+        # self.frequency_target_405_lock = 741.0928e12
+        self.frequency_target_405_lock = 741.092350e12 + 458.8e6 # user 2026-12-02 12:1x after relock: wavemeter 741.092350 THz at 405 EO 458.8 MHz
+        # self.frequency_target_980_lock = 306.681900e12 + 60e6 # n = 45
+        self.frequency_target_980_lock = 306.681575e12 + 429.3e6 # user 2026-12-02 12:1x after relock: wavemeter 306.681575 THz at 980 EO 429.3 MHz (n = 45)
 
         self.t_ffu_dds_pipeline_latency = int64(79)
         self.t_io_update_pretrigger_mu = int64(32)

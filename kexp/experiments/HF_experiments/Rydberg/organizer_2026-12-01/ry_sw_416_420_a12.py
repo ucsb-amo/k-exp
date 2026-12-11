@@ -1,0 +1,91 @@
+"""Organizer 2026-12-03 (USER 13:3x: 980 realigned; "keep searching until either you find it (then continue with
+your original plan) or human intervention"). Switch-style search file written by make_sw_scan.py; code as
+hf_bec_rydberg_scan.py's structure: xvar do_980_pulse in {0, 1} x xvar frequency_eo_980 = arange(416, 420, 0.1) MHz,
+the EO swept to that (real) frequency on every shot, the 405 on in every shot (amp 0.12, PD 0.4 V), 980 PD 2.8 V,
+pulse (t_tweezer_hold) 500 ms, Andor absorption, 1 shot per (switch, EO) per run, shuffled.
+PRE-REGISTERED (written before data): primary axis = EO setting. A13 count (4x4-binned clipped OD, 28 px box at BOX.json
+minus 49 x per-shot annulus floor). Per run: 980-on shots / median of that run's 980-off (405 only) shots.
+Line rule (980-on points, mean over runs): lowest EO point >= 5 robust units below the median of the 980-on points
+outside +-0.3 MHz AND >= 2 of its 4 nearest EO points >= 2 units low. Broad 980 effect: mean(980 on)/mean(980 off),
+SE over runs, >= 3 SE. Looks after runs 3, 6, 10; a flag is a search result, confirmed on new runs before it counts.
+Only lock-verified runs (wavemeter unlock detector; a missing read is fine, an off-target read is not) are pooled.
+Lines narrower than the (unmeasured) laser scatter are not excluded. Earlier data (before the 13:3x realignment) is
+a different 980 alignment: not pooled with this.
+"""
+import numpy as np
+from artiq.experiment import *
+from artiq.language.core import delay, kernel
+from kexp import Base, img_types, cameras
+
+
+class hf_bec(EnvExperiment, Base):
+
+    def prepare(self):
+        Base.__init__(self,setup_camera=True,save_data=True,
+                      camera_select=cameras.andor,
+                      imaging_type=img_types.ABSORPTION,
+                      warmup_shots=1)
+
+        self.p.t_tof = 2300.e-6
+
+        self.p.amp_dds_405 = 0.12
+        self.p.do_405_pulse = 1
+        self.p.do_980_pulse = 1
+        self.xvar('do_980_pulse', [0, 1])
+
+        self.p.frequency_eo_980 = 418e6
+        self.xvar('frequency_eo_980', np.arange(416, 420, 0.1)*1.e6)
+
+        self.p.t_tweezer_hold = 500e-3
+
+        self.p.v_pd_ry_405 = 0.4
+        self.p.v_pd_ry_980 = 2.8
+
+        self.p.N_repeats = 1
+        self.finish_prepare(shuffle=True)
+
+    @kernel
+    def scan_kernel(self):
+
+        self.set_imaging_detuning(frequency_detuned=self.p.frequency_detuned_hf_f1m1)
+
+        self.ry_405.set_power(self.p.v_pd_ry_405)
+        self.ry_980.set_power(self.p.v_pd_ry_980)
+        self.ttl.ry_intensity_pid_clear.pulse(10.e-6)
+
+        self.ry_980.sweep_to(self.p.frequency_eo_980)
+
+        self.prepare_hf_tweezers(squeeze=False, do_tweezer_evap_2=True)
+
+        if self.p.do_405_pulse == 1:
+            self.ry_405.reboot()
+            self.ry_405.dds_sw.set_dds(amplitude=self.p.amp_dds_405)
+            self.ry_405.on()
+        if self.p.do_980_pulse == 1:
+            self.ry_980.on()
+
+        delay(self.p.t_tweezer_hold)
+
+        self.ry_405.off()
+        self.ry_980.off()
+        self.ry_405.ttl_shutter.off()
+
+        delay(40e-3)
+
+        self.tweezer.off()
+
+        delay(self.p.t_tof)
+        self.abs_image()
+
+        self.outer_coil.off()
+
+    @kernel
+    def run(self):
+        self.init_kernel()
+        self.load_2D_mot(self.p.t_2D_mot_load_delay)
+        self.scan()
+
+    def analyze(self):
+        import os
+        expt_filepath = os.path.abspath(__file__)
+        self.end(expt_filepath)

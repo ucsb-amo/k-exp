@@ -154,6 +154,9 @@ class FeedbackReplayCore(Feedback):
         if hasattr(ad.data, "t_raman_pulse"):
             self._t_raman_pulse_rr_cached = self._to_repeat_step(
                 self._restore_shot_step_axis(ad.data.t_raman_pulse), "ad.data.t_raman_pulse")
+        # The fastest loop's gap table (p.fastest_gap_table_on = 1, since 2026-12-01): ns added to the gap
+        # after each pulse, per shot. Replaces the first-gap stretch in _add_gap_extra. None: no table.
+        self._gap_extra_rr_mu = self._recorded_gap_extra_rr_mu(ad)
         # Per-shot APD endpoints the kernel used (older pre-shot runs with
         # p.preshot_endpoint_gain > 0: data.preshot_endpoints = [v_up, v_down,
         # N_photons_per_shot, updated] per shot; FeedbackExpt no longer takes them).
@@ -626,6 +629,23 @@ class FeedbackReplayCore(Feedback):
         extra = int(np.ravel(getattr(p, "fastest_first_gap_extra_mu", 0))[0])
         return extra if extra > 0 else 0
 
+    def _recorded_gap_extra_rr_mu(self, ad):
+        """(n_shots, N_pulses) int64 ns added to each gap by the fastest loop's gap table, or None when the
+        table was off. ValueError when it was on and the per-shot record is missing or not whole numbers:
+        the gaps cannot be rebuilt from the params alone. A shot never taken (its whole row NaN) gets 0."""
+        if int(np.ravel(getattr(ad.p, "fastest_gap_table_on", 0))[0]) != 1:
+            return None
+        if not hasattr(ad.data, "fastest_gap_extra_mu"):
+            raise ValueError("fastest_gap_table_on = 1 but data.fastest_gap_extra_mu is missing: "
+                             "the gaps of this run cannot be rebuilt")
+        extra = self._to_repeat_step(
+            self._restore_shot_step_axis(ad.data.fastest_gap_extra_mu), "ad.data.fastest_gap_extra_mu")
+        extra = np.array(extra, dtype=float)
+        extra[np.all(np.isnan(extra), axis=1)] = 0.
+        if not np.all(np.isfinite(extra)) or np.any(extra != np.round(extra)) or np.any(extra < 0):
+            raise ValueError("data.fastest_gap_extra_mu must hold whole, non-negative ns for every shot taken")
+        return extra.astype(np.int64)
+
     @staticmethod
     def _restore_shot_step_axis(arr):
         """Give a data-container array back its per-shot axis.
@@ -1015,8 +1035,14 @@ class FeedbackReplayCore(Feedback):
 
     def _add_first_gap_extra(self, dT: np.ndarray) -> np.ndarray:
         """The fastest loop stretches the gap after pulse 0 (index 0 on the step axis) by the recorded
-        first_gap_extra_mu; the next step's phase and every later time follow from it, as in the kernel."""
-        extra = int(self._default_timing.get("first_gap_extra_mu", 0))
+        first_gap_extra_mu; the next step's phase and every later time follow from it, as in the kernel.
+        With the gap table the recorded per-shot extras are used instead (they replace the first-gap stretch)."""
+        table = getattr(self, "_gap_extra_rr_mu", None)
+        if table is not None:
+            if table.shape != dT.shape:
+                raise ValueError(f"data.fastest_gap_extra_mu has shape {table.shape}, the gaps {dT.shape}")
+            return dT + table
+        extra =int(self._default_timing.get("first_gap_extra_mu", 0))
         if extra and dT.shape[-1] > 0:
             dT = np.array(dT, dtype=np.int64, copy=True)
             dT[..., 0] += np.int64(extra)

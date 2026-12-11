@@ -21,7 +21,7 @@ class hf_bec(EnvExperiment, Base):
         # self.p.t_tweezer_hold = 100.e-3
         # self.p.t_tweezer_hold = 900.e-3 #87461 (20 ms gave +20-40 % vs 100 ms), 2026-10-20
 
-        # self.xvar('t_tof',np.linspace(0.,3000.,7)*1.e-6)
+        self.xvar('t_tof',np.linspace(0.,3000.,7)*1.e-6)
         # self.xvar('v_hf_tweezer_paint_amp_max',np.linspace(-2.,4.99,6))
         # self.xvar('v_pd_hf_tweezer_1064_rampdown2_end',np.linspace(0.2,2.0,6))
         # self.xvar('i_hf_lightsheet_evap2_current', np.linspace(192.7, 193.8, 7))
@@ -38,7 +38,7 @@ class hf_bec(EnvExperiment, Base):
         # self.p.amp_imaging = 1.5
         # self.camera_params.gain = 300.
 
-        # self.p.t_tof = 4.e-3
+        self.p.t_tof = 2.e-3
         # self.p.t_tof = 5.e-6
 
         # self.p.t_imaging_pulse = 200.e-6
@@ -46,7 +46,7 @@ class hf_bec(EnvExperiment, Base):
 
         # self.data.apd = self.data.add_data_container(1)
         # self.xvar('t_tweezer_hold',np.linspace(0.,0.8,6))
-        self.p.N_repeats = 3
+        self.p.N_repeats = 1
         # self.xvar('beans',np.linspace(1,10,10))
 
         # self.p.amp_tweezer_list = [0.5]
@@ -61,7 +61,7 @@ class hf_bec(EnvExperiment, Base):
         # self.adjust('t_tof',5.e-6,2000.e-6,100.e-6)
 
         # Adjust.__init__(self)
-        self.finish_prepare(shuffle=True)
+        self.finish_prepare(shuffle=False)
 
 
     def scanning(self):

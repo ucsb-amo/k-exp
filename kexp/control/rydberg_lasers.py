@@ -11,6 +11,14 @@ from kexp.config.data_vault import DataContainer
 
 from artiq.language import now_mu, kernel, delay, portable, TList, TFloat
 
+di = 0
+# number of steps of a 980 power ramp when none is given
+N_RY_980_RAMP_STEPS = 100
+# the 980 intensity-PID setpoint on() and off() leave the beam at (2026-12-10:
+# the beam is too intense to switch on at a working power; on() only readies
+# it, a ramp brings it up)
+V_RY_980_SWITCH = 0.
+
 
 class RydbergBeamBase():
     """Shared control for a Rydberg laser beam.
@@ -85,7 +93,7 @@ class RydbergBeamBase():
         self.ttl_pid_clear.pulse(10.e-6)
 
     @kernel
-    def sweep_to(self, frequency_end=dv, frequency_step=5.e5, reset=False):
+    def sweep_to(self, frequency_end=dv, frequency_step=3.e5, reset=False):
         self.siglent.sweep(frequency_end, frequency_step, reset)
         self._used = True
 
@@ -237,14 +245,40 @@ class RydbergTTLSwitchBeam(RydbergBeamBase):
                          core=core)
         self.ttl_sw = ttl_sw
 
+    # -------------------------------------------------------------------------
+    # switching. Since 2026-12-10 the 980 is too intense to switch on at a
+    # working power: on() and off() only ready the beam, at the PID setpoint
+    # V_RY_980_SWITCH (0 V) unless one is given. The power comes from a ramp()
+    # after on(). Neither advances the timeline.
+    # -------------------------------------------------------------------------
+
     @kernel
-    def on(self):
+    def on(self, v_pd=dv):
+        """Writes the intensity-PID setpoint, then switches the 980 AO on.
+
+        Args:
+            v_pd (float, optional): PID setpoint (V) the beam is switched on at.
+            Defaults to V_RY_980_SWITCH (0 V): the beam is readied, not set to
+            a power -- ramp() it up afterwards.
+        """
+        if v_pd == dv:
+            v_pd = V_RY_980_SWITCH
+        self.dac_pid.set(v_pd)
         self.ttl_sw.on()
         self._used = True
 
     @kernel
-    def off(self):
+    def off(self, v_pd=dv):
+        """Switches the 980 AO off, then writes the intensity-PID setpoint.
+
+        Args:
+            v_pd (float, optional): PID setpoint (V) left after the switch-off.
+            Defaults to V_RY_980_SWITCH (0 V).
+        """
+        if v_pd == dv:
+            v_pd = V_RY_980_SWITCH
         self.ttl_sw.off()
+        self.dac_pid.set(v_pd)
 
     @kernel
     def init(self, init_siglent=False):
@@ -252,3 +286,99 @@ class RydbergTTLSwitchBeam(RydbergBeamBase):
             self.siglent.init()
         self.dac_pid.set(self.dac_pid.v)
         self.ttl_sw.off()
+
+    # -------------------------------------------------------------------------
+    # ramps of the intensity-PID setpoint (dac_pid), in the style of the
+    # tweezer / lightsheet ramps. No painting here: these hand off to the
+    # single-channel DAC_CH ramps.
+    #
+    # The ramps only move the setpoint. They do not switch the beam on or off,
+    # and they do not pulse ttl_pid_clear (set_power does): clearing the
+    # integrator mid-ramp would kick the loop, and that TTL is shared with the
+    # 405 PID. Each uses absolute timestamps, so it lasts exactly t, and leaves
+    # dac_pid.v at v_end so the next ramp starts from there.
+    # -------------------------------------------------------------------------
+
+    @kernel(flags={"fast-math"})
+    def ramp(self, t, v_end,
+             v_start=dv,
+             n_steps=di,
+             cubic_ramp=False):
+        """Ramps the 980 intensity-PID setpoint, linearly by default or on a
+        smoothstep if cubic_ramp is True.
+
+        Args:
+            t (float): the ramp time (s).
+            v_end (float): PID setpoint to end on (V).
+            v_start (float, optional): PID setpoint to start from (V). Defaults
+            to wherever the PID DAC currently sits.
+            n_steps (int, optional): number of ramp steps. Defaults to
+            N_RY_980_RAMP_STEPS.
+            cubic_ramp (bool, optional): if True, uses a smoothstep (zero slope
+            at both ends) instead of a linear ramp. Defaults to False.
+        """
+        if v_start == dv:
+            v_start = self.dac_pid.v
+        if n_steps == di:
+            n_steps = N_RY_980_RAMP_STEPS
+
+        if cubic_ramp:
+            self.dac_pid.cubic_ramp(t, v_start, v_end, n_steps)
+        else:
+            self.dac_pid.linear_ramp(t, v_start, v_end, n_steps)
+
+    @kernel(flags={"fast-math"})
+    def cubic_ramp(self, t, v_end,
+                   v_start=dv,
+                   n_steps=di):
+        """Smoothstep (zero slope at both ends) setpoint ramp. Arguments as for
+        ramp()."""
+        if v_start == dv:
+            v_start = self.dac_pid.v
+        if n_steps == di:
+            n_steps = N_RY_980_RAMP_STEPS
+
+        self.dac_pid.cubic_ramp(t, v_start, v_end, n_steps)
+
+    @kernel(flags={"fast-math"})
+    def adiabatic_ramp(self, t, v_end,
+                       v_start=dv,
+                       n_steps=di,
+                       v_offset=0.02):
+        """Constant-adiabaticity setpoint ramp (1/sqrt(v - v_offset) linear in
+        time; see waxx.control.artiq.ramp_math.adiabatic_coeffs). Arguments as
+        for ramp(), plus:
+
+        Args:
+            v_offset (float, optional): PID setpoint at zero optical power;
+            power is taken proportional to (v - v_offset). Both v_start and
+            v_end must be above it. Defaults to 0.02.
+        """
+        if v_start == dv:
+            v_start = self.dac_pid.v
+        if n_steps == di:
+            n_steps = N_RY_980_RAMP_STEPS
+
+        self.dac_pid.adiabatic_ramp(t, v_start, v_end, n_steps, v_offset)
+
+    @kernel(flags={"fast-math"})
+    def exponential_ramp(self, t, v_end,
+                         v_start=dv,
+                         tau=dv,
+                         n_steps=di):
+        """Exponential setpoint ramp, rescaled to land exactly on v_end at t.
+        Arguments as for ramp(), plus:
+
+        Args:
+            tau (float, optional): time constant (s). Defaults to -t/3 (fast
+            start, slow approach to v_end); positive tau flips the curvature.
+            See waxx.control.artiq.ramp_math.exponential_coeffs.
+        """
+        if v_start == dv:
+            v_start = self.dac_pid.v
+        if n_steps == di:
+            n_steps = N_RY_980_RAMP_STEPS
+        if tau == dv:
+            tau = -t / 3.
+
+        self.dac_pid.exponential_ramp(t, v_start, v_end, n_steps, tau)

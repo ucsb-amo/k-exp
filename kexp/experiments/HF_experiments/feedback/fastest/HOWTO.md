@@ -59,6 +59,31 @@ The run file records what ran. Check these, not the docstring:
   is used as set; the standard loop records 0. Replay (`kexp.analysis.feedback`) rebuilds the stretched gap
   from it. The first gap is `t_between_pulses_mu` + this for the median pulse; `data.t` has every pulse's
   time exactly.
+- `p.fastest_gap_table_on`, `p.fastest_gap_table_mu`, `p.fastest_gap_pattern` and `data.fastest_gap_extra_mu`:
+  the gap table (below).
+
+### Changing the gap after each read (gap table, since 2026-12-01)
+
+Off by default. Set one row per gap pattern and `N_pulses - 1` columns, in ns **added** to the usual gap after
+each pulse, then choose the row with `fastest_gap_pattern`. It can be scanned, so the patterns are shuffled
+together in one run:
+
+```python
+S, L = 5000, 51792                      # ns
+self.p.fastest_gap_table_mu = np.array([[S]*10, [L]*10, [L]*5 + [S]*5, [S]*5 + [L]*5])   # N_pulses = 11
+self.xvar('fastest_gap_pattern', np.arange(4))
+```
+
+- Each entry is 0, or 5000 to 1000000 and a multiple of 8. A 0 keeps the usual chained gap. Any other entry is
+  **not chained**: the CPU starts the next pulse, as it does after the stretched first gap. To compare gap
+  lengths, make every entry nonzero, so all gaps use the same timing method.
+- The table **replaces** the first-gap stretch. Column 0 must be at least that stretch (5000 with the table's slack).
+- The same table is used for the whole run. `finish_prepare` stores it flat (row after row, as floats).
+- Each shot saves its gaps in `data.fastest_gap_extra_mu` (ns; the last entry is 0, as no gap follows the last
+  pulse). Replay uses them, and stops with an error if the table was on but they are missing.
+- **Not slack-tested.** Only the first gap has run unchained on the bench, never several in a row. Run the
+  no-atom slack test (section 4) with the exact patterns before using atoms. Offline tests:
+  `tests/test_fastest_gap_table.py` and `tests/test_fastest_gap_table_compiles.py`. They do not test CPU time.
 
 The posterior is the lean one by default (`LeanPosterior`, the bench kernel's numerics): the same model as
 `Feedback.generate_posterior`, equal to it to rounding (~1e-12 on the host;
@@ -97,6 +122,9 @@ runs`): the class overrides `expected_photon_fraction` or `sincos_lut_interp`, w
 - scanning `fast_path`, `fastest_slack_auto`, `fastest_posterior` or `fastest_first_gap_extra_mu`: each is
   chosen once per run;
 - `fastest_first_gap_extra_mu` negative or not a multiple of 8 ns: `ValueError`;
+- a gap table with a wrong shape, entry or first gap, a `fastest_gap_pattern` that is not one of its rows, or
+  a gap table on a run the fastest loop would not run (it never falls back to the standard loop);
+  scanning `fastest_gap_pattern` with the table off; scanning `fastest_gap_table_mu`: `ValueError`;
 - `feedback_grid_size > 21` with the slack left to the table: `SlackUntested`. Nothing above 21 is
   measured; run the slack ladder first (section 4), or set your own slack, accepting the risk;
 - a fixed gap too short for the chained read: `ValueError`.

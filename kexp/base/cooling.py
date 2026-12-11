@@ -80,7 +80,7 @@ class Cooling():
                             ramp_down_painting = False,
                             squeeze=False,
                             cubic_ramp_squeeze=True,
-                            magnet_PID=True
+                            magnet_PID=True, do_paint_squeeze=True
                             ):
         """prepares hf evap tweezers at i_outer = ExptParams.i_non_inter with
         PID enabled.
@@ -211,18 +211,18 @@ class Cooling():
             #                                                   n=100)
 
     @kernel
-    def tweezer_squeeze(self, cubic_ramp=False):
+    def tweezer_squeeze(self, cubic_ramp=False, do_paint=True):
         self.tweezer.ramp(t=self.p.t_tweezer_squeezer_ramp_1,
                           v_start=self.p.v_pd_hf_tweezer_1064_rampdown2_end,
                           v_end=self.p.v_pd_tweezer_squeeze_rampup_handoff_lp,
-                          low_power=True, paint=True, v_awg_am_max=self.p.v_tweezer_paint_rampdown_end1,
+                          low_power=True, paint=do_paint, v_awg_am_max=self.p.v_tweezer_paint_rampdown_end1,
                           keep_trap_frequency_constant=False,
                           cubic_ramp=cubic_ramp)
         
         self.tweezer.ramp(t=self.p.t_tweezer_squeezer_ramp_2,
                           v_start=tweezer_vpd2_to_vpd1_squeezer(self.p.v_pd_tweezer_squeeze_rampup_handoff_lp),
                           v_end=self.p.v_pd_hf_tweezer_squeeze_power,
-                          paint=True,v_awg_am_max=self.p.v_tweezer_paint_rampdown_end1,
+                          paint=do_paint, v_awg_am_max=self.p.v_tweezer_paint_rampdown_end1,
                           keep_trap_frequency_constant=False,
                           cubic_ramp=cubic_ramp)
 

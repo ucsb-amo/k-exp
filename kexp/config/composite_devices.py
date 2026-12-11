@@ -800,8 +800,11 @@ RY_980 = CompositeDevice(
                     "pulse). ↺ = the dac_id default."),
     ),
     ops=(
-        Op("on", "Turn on", code="expt.ry_980.on()", tooltip="Switch AO on (ry_980_sw)."),
-        Op("off", "Turn off", code="expt.ry_980.off()", tooltip="Switch AO off."),
+        Op("on", "Turn on", code="expt.ry_980.on()",
+           tooltip="PID setpoint to 0 V, then switch AO on (ry_980.on): the beam is "
+                   "readied, not set to a power. Use Set for a power."),
+        Op("off", "Turn off", code="expt.ry_980.off()",
+           tooltip="Switch AO off, then PID setpoint to 0 V (ry_980.off)."),
         Op("set_power", "Set", args=("v_pd",),
            tooltip="ry_980.set_power: setpoint DAC, then a 10 us PID clear pulse "
                    "(clears the 405 PID too).",

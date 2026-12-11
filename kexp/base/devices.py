@@ -254,7 +254,7 @@ class Devices():
         # camera placeholder
         self.camera = DummyCamera()
 
-    def _ry_rf_sources(self, ry_980_source='siglent', ry_405_source='siglent'):
+    def _ry_rf_sources(self, ry_980_source='siglent', ry_405_source='siglent'): # overwritten with ry_980_source
         """The fiber-EO frequency source of each Rydberg beam, from RY_980_RF /
         RY_405_RF: 'siglent' or 'rf_consultant' (the consultant named in
         RY_RF_CONSULTANT_KEYS)."""

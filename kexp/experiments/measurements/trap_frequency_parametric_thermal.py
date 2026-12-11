@@ -30,7 +30,8 @@ class trap_frequency(EnvExperiment, Base):
         # self.p.f_tweezer_mod = 500.
         # self.p.f_tweezer_mod = 3.6e3
 
-        self.p.x_tweezer_mod_amp = .1e-6 # ~51kHz mod depth on AOD tone (2025-05-15)
+        # self.p.x_tweezer_mod_amp = .1e-6 # ~51kHz mod depth on AOD tone (2025-05-15)
+        self.p.x_tweezer_mod_amp = .1e-6 * (1.380 / 1.620) # 85.2 nm, same tone excursion as before the new map (X_PER_F 1.620e-11 -> 1.380e-11, #101333-101338), 2026-12-01
         # self.trap = self.tweezer.add_tweezer(frequency=75.e6, amplitude=0.18)
         self.p.amp_imaging = .2
         self.p.N_repeats = 1

@@ -18,28 +18,30 @@ class hf_bec(EnvExperiment, Base):
 
         # self.xvar('do_405_pulse',[0,1])
         self.p.do_405_pulse = 1
-        self.xvar('do_980_pulse',[0,1])
-        self.p.do_980_pulse = 1
-        self.p.amp_dds_405 = 0.06
+        # self.xvar('do_980_pulse',[0,1])
+        self.p.do_980_pulse = 0
+        self.p.amp_dds_405 = 0.07
+        # self.xvar('amp_dds_405',np.linspace(0.06,0.09,6))
 #   
 
          # self.xvar('compress',[0,1])
         self.p.compress = 0
 
-        self.xvar('frequency_eo_980', np.linspace(380.,440.,10)*1.e6)
-        self.p.frequency_eo_980 = 418.7e6
-        # self.xvar('frequency_eo_980', 418.1e6 + 1e6*np.linspace(-1,1,3))
+        # self.xvar('frequency_eo_980', np.linspace(380.,440.,10)*1.e6)
+        self.p.frequency_eo_980 = 419.65e6
+        # self.xvar('frequency_eo_980', 418.1e6 + 1e6*np.linspace(-2,6,10))
 
         # self.xvar('t_tweezer_paint_rampdown',np.linspace(0.0,10.,5)*1.e-3)
 
-        # self.xvar('t_tweezer_hold', np.linspace(0.0, 800.0, 7) * 1.e-3)
+        self.xvar('t_tweezer_hold', np.linspace(0.0, 800.0, 7) * 1.e-3)
         self.p.t_tweezer_hold = 512.e-3
 
         # self.p.v_pd_hf_tweezer_1064_rampdown3_end=3.5
-        self.p.v_pd_ry_405 = 0.45
+        self.p.v_pd_ry_405 = 0.40
+        # self.xvar('v_pd_ry_405',np.linspace(0.2,0.6,6))
         self.p.v_pd_ry_980 = 2.8
 
-        self.p.N_repeats = 5
+        self.p.N_repeats = 2
         self.finish_prepare(shuffle=True)
 
         if self.p.do_405_pulse == 1:

@@ -10,6 +10,10 @@ class DataVault(DataVaultKexp):
         self.t_raman_pulse = self.add_data_container(p.N_pulses)
         self.t_raman_pulse_seed = self.add_data_container(1)
 
+        # only with the fastest loop's gap table: ns added to the gap after each pulse (the last entry is 0)
+        if int(getattr(p, "fastest_gap_table_on", 0)) == 1:
+            self.fastest_gap_extra_mu = self.add_data_container(p.N_pulses)
+
         self.s_z = self.add_data_container(p.N_pulses)
         self.t = self.add_data_container(p.N_pulses)
 

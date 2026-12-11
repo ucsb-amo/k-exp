@@ -12,12 +12,12 @@ class mag_trap(EnvExperiment, Base):
 
     def prepare(self):
         Base.__init__(self,
-                      camera_select=cameras.xy_basler,
-                      save_data=True)
+                      camera_select=cameras.z_basler,
+                      save_data=False)
 
         self.p.t_tof = 20.e-6
         # self.xvar('t_tof',np.linspace(7.5,15.,10)*1.e-3)
-        self.xvar('dumy',[0,1,2,3] * 5)
+        self.xvar('dumy',[0,1] * 400)
         # self.xvar('dumy',[2,3] * 1000)
         self.p.dumy = 3
 
@@ -31,7 +31,11 @@ class mag_trap(EnvExperiment, Base):
 
         self.p.N_repeats = 1
         self.p.t_mot_load = 1.0
-
+        self.adjust('detune_d2_r_mot',min_val=-10.,max_val=0.)
+        self.adjust('detune_d2_c_mot',min_val=-10.,max_val=0.)
+        self.adjust('amp_d2_c_mot',min_val=0.,max_val=0.2)
+        self.adjust('amp_d2_r_mot',min_val=0.,max_val=0.2)
+        # self.adjust('v_xshim_current',min_val=0.,max_val=9.9)
         # self.camera_params.exposure_time = 100.e-6
         # self.params.t_imaging_pulse = self.camera_params.exposure_time
         # self.camera_params.gain = 1.

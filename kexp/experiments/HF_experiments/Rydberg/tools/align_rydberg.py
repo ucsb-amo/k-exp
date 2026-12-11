@@ -19,7 +19,7 @@ class hf_bec(EnvExperiment, Base):
         # self.xvar('do_405_pulse',[0,1])
         self.p.do_405_pulse = 1
         # self.xvar('do_980_pulse',[0,1])
-        self.p.do_980_pulse = 1
+        self.p.do_980_pulse = 0
 
         self.p.amp_dds_405 = 0.06
         self.adjust('amp_dds_405',0.04,0.145)
@@ -37,7 +37,7 @@ class hf_bec(EnvExperiment, Base):
 
 
         # self.p.v_pd_hf_tweezer_1064_rampdown3_end=3.5
-        self.p.v_pd_ry_405 = 0.45
+        self.p.v_pd_ry_405 = 0.6
         self.adjust('v_pd_ry_405',0.,2.5)
 
         self.p.v_pd_ry_980 = 2.5

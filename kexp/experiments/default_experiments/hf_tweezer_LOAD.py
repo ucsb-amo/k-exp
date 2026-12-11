@@ -14,9 +14,9 @@ class mag_trap(EnvExperiment, Base):
 
     def prepare(self):
         Base.__init__(self,
-                      save_data=False,
+                      save_data=True,
                       camera_select=cameras.andor,
-                      imaging_type=img_types.ABSORPTION, warmup_shots=1,
+                      imaging_type=img_types.ABSORPTION, warmup_shots=0,
                       diagnostic_images=True,
                       mot_preload=True)
 
@@ -29,11 +29,11 @@ class mag_trap(EnvExperiment, Base):
         # self.camera_params.exposure_time = self.p.t_imaging_pulse
         # self.camera_params.amp_imaging = 2.5
 
-        self.p.t_tof = 1300.e-6
+        self.p.t_tof = 13.e-6
         
         # self.xvar('beans',np.linspace(1,30.,30))
 
-        # self.xvar('t_tof',np.linspace(350.,1000.,7)*1.e-6)
+        self.xvar('t_tof',np.linspace(150.,1000.,7)*1.e-6)
         self.p.t_pulse = 1.e-6
         # self.p.t_pulse = 
 
@@ -85,7 +85,7 @@ class mag_trap(EnvExperiment, Base):
         # self.xvar('t_lightsheet_rampdown3',np.linspace(0.,175.,11)*1.e-3)
         
         # self.adjust('t_tweezer_hold',0.,100.e-3)
-        self.p.N_repeats = 1000
+        self.p.N_repeats = 1
         # self.xvar('beans',np.linspace(1,10,10))
         # self.p.t_mot_load = 1.
             
@@ -101,7 +101,8 @@ class mag_trap(EnvExperiment, Base):
         # self.p.t_lightsheet_dump = 100.e-3
 
         Adjust.__init__(self)
-        self.finish_prepare(shuffle=False)
+        self.adjust('ramp_down_lightsheet',0,1,1,dtype=int)
+        self.finish_prepare(shuffle=True)
 
     @kernel
     def scan_kernel(self):
@@ -109,6 +110,8 @@ class mag_trap(EnvExperiment, Base):
         # self.set_imaging_detuning(frequency_detuned=self.p.hf_imaging_detuning)
         self.set_high_field_imaging(i_outer=self.p.i_hf_tweezer_load_current)
         self.imaging.set_power(self.camera_params.amp_imaging)
+
+        self.ry_980.set_power(2.)
 
         # self.switch_d2_2d(1)
         self.mot(self.p.t_mot_load)
@@ -134,6 +137,8 @@ class mag_trap(EnvExperiment, Base):
         self.lightsheet.exponential_ramp(t=self.p.t_hf_lightsheet_rampdown,
                             v_start=self.p.v_pd_lightsheet_rampup_end,
                             v_end=self.p.v_pd_hf_lightsheet_rampdown_end)
+
+        self.ry_980.on()
         
         self.outer_coil.ramp_supply(t=self.p.t_feshbach_field_ramp,
                              i_start=self.p.i_hf_lightsheet_evap1_current,
@@ -195,6 +200,8 @@ class mag_trap(EnvExperiment, Base):
         # delay(1.e-3)
         
         self.tweezer.off()
+        delay(10.e-3)
+        self.ry_980.off()
 
         delay(self.p.t_tof)
         

@@ -102,8 +102,13 @@ LEAN_INLINED = ("expected_photon_fraction", "sincos_lut_interp")
 # keeps its own slack; any value >= 0 (a multiple of 8 ns) is used as set
 FIRST_GAP_AUTO = -1
 FIRST_GAP_BENCH_MU = 5000
+# p.fastest_gap_table_mu (gap_table): a lengthened gap is not chained, and no gap but the first has run that
+# way on the bench. Shorter stretches than the first gap's are refused; the upper limit catches a units slip
+GAP_TABLE_MIN_EXTRA_MU = FIRST_GAP_BENCH_MU
+GAP_TABLE_MAX_EXTRA_MU = 1000000
 # params chosen once per run: scanning one is refused before a run id
-UNSCANNABLE = ("fast_path", "fastest_slack_auto", "fastest_posterior", "fastest_first_gap_extra_mu")
+UNSCANNABLE = ("fast_path", "fastest_slack_auto", "fastest_posterior", "fastest_first_gap_extra_mu",
+               "fastest_gap_table_mu", "fastest_gap_table_on")
 
 
 class OverlapPosterior:
@@ -620,6 +625,34 @@ class FastestLoop(LeanPosterior):
             return "N_pulses < 1"
         return None
 
+    def gap_table(self):
+        """p.fastest_gap_table_mu as a 2-D int64 array, checked, or None when it is off (all zeros).
+        Also checks every value of p.fastest_gap_pattern, fixed or scanned. ValueError before a run id."""
+        p = self.p
+        raw = np.asarray(getattr(p, "fastest_gap_table_mu", 0), dtype=float)
+        if not np.any(raw != 0.):
+            return None
+        table = np.atleast_2d(raw)
+        n_gaps = int(p.N_pulses) - 1
+        if table.ndim != 2 or table.shape[1] != n_gaps:
+            raise ValueError(f"fastest_gap_table_mu has shape {raw.shape}: it needs one row per pattern and "
+                             f"N_pulses - 1 = {n_gaps} columns")
+        if not np.all(np.isfinite(table)) or np.any(table != np.round(table)):
+            raise ValueError("fastest_gap_table_mu must hold whole numbers of ns")
+        table = table.astype(np.int64)
+        bad = (table != 0) & ((table < GAP_TABLE_MIN_EXTRA_MU) | (table > GAP_TABLE_MAX_EXTRA_MU)
+                              | (table % 8 != 0))
+        if np.any(bad):
+            raise ValueError(f"fastest_gap_table_mu entries must be 0, or {GAP_TABLE_MIN_EXTRA_MU} to "
+                             f"{GAP_TABLE_MAX_EXTRA_MU} ns and a multiple of 8 ns, not {table[bad].tolist()}")
+        patterns = [np.ravel(np.asarray(x.values, dtype=float)) for x in getattr(self, "scan_xvars", ())
+                    if str(x.key) == "fastest_gap_pattern"]
+        patterns = patterns[0] if patterns else np.ravel(np.asarray(p.fastest_gap_pattern, dtype=float))
+        if np.any(patterns != np.round(patterns)) or np.any(patterns < 0) or np.any(patterns >= len(table)):
+            raise ValueError(f"fastest_gap_pattern must be a row of fastest_gap_table_mu (0 to {len(table) - 1}), "
+                             f"not {patterns.tolist()}")
+        return table
+
     def fastest_defaults(self, base_cls):
         """The standard loop and no fastest hooks: FeedbackExpt.__init__ sets these, so a class that
         never reaches FeedbackExpt.finish_prepare still compiles its cleanups."""
@@ -657,10 +690,20 @@ class FastestLoop(LeanPosterior):
         p.fastest_posterior = POSTERIOR_LIBRARY
         p.fastest_first_gap_extra_mu = int64(0)
         self.fastest_defaults(base_cls)
+        # the gap table (gap_table): only this loop plays it, so a run that would not use it stops here
+        table = self.gap_table()
+        p.fastest_gap_table_on = 0
+        if table is None and "fastest_gap_pattern" in scanned:
+            raise ValueError("fastest_gap_pattern is scanned but fastest_gap_table_mu is off (all zeros)")
+        why = None
+        if want == FAST_PATH_FASTEST:
+            why = self.fastest_refusal(base_cls)
+        if table is not None and (want != FAST_PATH_FASTEST or why is not None):
+            raise ValueError("fastest_gap_table_mu is set but the fastest loop would not run: "
+                             + (why or f"fast_path = {want}"))
         if want != FAST_PATH_FASTEST:
             p.fast_path = want
             return
-        why = self.fastest_refusal(base_cls)
         if why == "own loop":
             # the class runs its own feedback_loop: record the standard value unless it set its own
             p.fast_path = FAST_PATH_STANDARD
@@ -696,6 +739,19 @@ class FastestLoop(LeanPosterior):
         if want_extra == FIRST_GAP_AUTO and int(p.fastest_slack_auto) != 1:
             p.fastest_first_gap_extra_mu = int64(0)
         extra = int(p.fastest_first_gap_extra_mu)
+        if table is not None:
+            # the slack above was picked for this first-gap stretch, and the table replaces it
+            if int(table[:, 0].min()) < extra:
+                raise ValueError(f"fastest_gap_table_mu: the first gap (column 0) needs at least the "
+                                 f"{extra} ns first-gap stretch in every pattern, not {table[:, 0].tolist()}")
+            p.fastest_gap_table_on = 1
+            # flat, row after row, as floats (exact for whole ns): the params' kernel setters take only
+            # 1-D float arrays
+            p.fastest_gap_table_mu = table.ravel().astype(float)
+            self._fastest_shot_kernels = [FastestLoop.fastest_shot_setup_gaps]
+            print(f"!! feedback: gap table on, {len(table)} pattern(s); it replaces the first-gap stretch. Longer "
+                  "gaps are not chained, and only the first gap has been slack-tested that way: run the "
+                  "no-atom slack test for these patterns before using atoms.")
         print(f"feedback: fastest loop (single-AO moves anchored at {f_ref:.0f} Hz, DMA read, "
               f"overlapped posterior, deadline guard); "
               f"{'lean' if posterior == POSTERIOR_LEAN else 'library'} posterior; "
@@ -748,6 +804,14 @@ class FastestLoop(LeanPosterior):
         self.hc_lean_need_std = int(bool(np.any(np.ravel(p.feedback_remesh_threshold_Omega) > 0.)))
         # step 0's gap only: the bench rungs all ran with it (README "Structure of one step")
         self.hc_first_gap_extra_mu = int64(p.fastest_first_gap_extra_mu)
+        # the gap table: fastest_shot_setup_gaps copies the shot's row into gap_extra_mu, which the loop reads
+        self.hc_gap_table_on = int(p.fastest_gap_table_on)
+        self.hc_gap_table_mu = np.zeros((1, self.hc_N_pulses), dtype=np.int64)
+        if self.hc_gap_table_on == 1:
+            table = np.asarray(p.fastest_gap_table_mu, dtype=np.int64).reshape(-1, self.hc_N_pulses - 1)
+            # a zero for the last pulse: no gap follows it
+            self.hc_gap_table_mu = np.hstack([table, np.zeros((len(table), 1), dtype=np.int64)])
+        self.gap_extra_mu = np.zeros(self.hc_N_pulses, dtype=np.int64)
         # the gap is (gap_fixed + pulse) & ~7 (compute_t_between_pulses_mu); the read starts
         # fast_G before the next pulse start, so the chained pulse-on lands on it exactly and the
         # read starts 1-15 ns after this pulse's end (8 ns aligned: the IO_UPDATE in the chained
@@ -768,7 +832,7 @@ class FastestLoop(LeanPosterior):
             "hc_t_raman_set_pretrigger_mu", "hc_t_calculation_slack_compensation_mu",
             "hc_t_img_pulse", "hc_t_fifo_mu", "hc_t_io_update_pretrigger_mu",
             "hc_t_ffu_dds_pipeline_latency", "hc_t_ffu_pipeline_latency_fudge_mu",
-            "hc_lean", "hc_lean_need_std", "hc_first_gap_extra_mu"}
+            "hc_lean", "hc_lean_need_std", "hc_first_gap_extra_mu", "hc_gap_table_on", "hc_gap_table_mu"}
 
     # ---- kernel: per shot and cleanup (picked on the host by fastest_choose) ------------------
 
@@ -781,6 +845,17 @@ class FastestLoop(LeanPosterior):
         """Top of scan_kernel: record the read traces in the first shot of the run."""
         if self._fastest_traces_recorded == 0:
             self.fastest_record_traces()
+
+    @kernel
+    def fastest_shot_setup_gaps(self):
+        """fastest_shot_setup with the gap table on: also this shot's gaps, for the loop and the record."""
+        row = int(self.p.fastest_gap_pattern)
+        for i in range(self.hc_N_pulses):
+            extra = self.hc_gap_table_mu[row][i]
+            self.gap_extra_mu[i] = extra
+            self.data.fastest_gap_extra_mu.put_data(float(extra), i)
+        self.core.break_realtime()
+        self.fastest_shot_setup()
 
     @kernel
     def fastest_cleanup(self):
@@ -1017,8 +1092,12 @@ class FastestLoop(LeanPosterior):
             # gap stretched beyond dT cannot chain: step 0 with the first-gap stretch plays the plain
             # read right after its pulse, and step 1 writes its own IO_UPDATE and pulse-on (as every
             # bench rung ran: a non-zero schedule entry was never pre-issued)
+            # With the gap table the stretch is this shot's entry for the gap. hc_gap_table_on is a kernel
+            # invariant: the compiler keeps one branch
             stretch = int64(0)
-            if i == 0:
+            if self.hc_gap_table_on == 1:
+                stretch = self.gap_extra_mu[i]
+            elif i == 0:
                 stretch = self.hc_first_gap_extra_mu
             chain = 0
             if i + 1 < self.hc_N_pulses and stretch == 0:

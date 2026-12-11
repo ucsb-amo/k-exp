@@ -16,7 +16,7 @@ class hf_bec(EnvExperiment, Base):
 
         # self.xvar('do_405_pulse',[0,1])
         self.p.do_405_pulse = 1
-        # self.xvar('do_980_pulse',[0,1])
+        self.xvar('do_980_pulse',[0,1])
         self.p.do_980_pulse = 1
         self.p.amp_dds_405 = .06
 #   
@@ -32,26 +32,26 @@ class hf_bec(EnvExperiment, Base):
         # self.p.frequency_eo_980 = 352.1e6
         # self.p.frequency_eo_980 = 418.1e6
 
-        self.xvar('frequency_eo_980', np.arange(421.5,431.5,0.075)*1.e6)
+        # self.xvar('frequency_eo_980', np.arange(421.5,431.5,0.075)*1.e6)
         # self.xvar('frequency_eo_980', [422.695e6,421.75e6])
         self.p.frequency_eo_980 = 422.695e6
         # self.xvar('frequency_eo_980', self.p.frequency_eo_980 + np.arange(-1.e6,1.e6,0.05e6))
 
         # self.xvar('t_tweezer_hold', np.linspace(0.0, 700.0, 4) * 1.e-3)
-        self.p.t_tweezer_hold = 4000.e-3
+        self.p.t_tweezer_hold = 800.e-3
 
         # self.p.v_pd_hf_tweezer_1064_rampdown3_end=3.5
 
         # self.p.hf_imaging_detuning = -568.e6
 
-        self.p.amp_imaging = 0.25*(26.5/48.7)
+        self.p.amp_imaging = 0.25#*(26.5/48.7)
         self.p.t_imaging_pulse = 10.e-6
 
         # self.xvar('v_pd_ry_980',np.linspace(0.,1.,5))
         self.p.v_pd_ry_405 = 0.4
         self.p.v_pd_ry_980 = 2.8
 
-        self.p.N_pulses = 10
+        self.p.N_pulses = 6
 
         # self.xvar('beans',np.linspace(0,30,10))
         self.p.N_repeats = 1
@@ -91,7 +91,7 @@ class hf_bec(EnvExperiment, Base):
         if self.p.compress:
             self.prepare_hf_tweezers(squeeze=True)
         else:
-            self.prepare_hf_tweezers(squeeze=False, do_tweezer_evap_3=True, do_tweezer_evap_2=True)
+            self.prepare_hf_tweezers() #squeeze=False, do_tweezer_evap_3=True, do_tweezer_evap_2=True)
 
         # self.tweezer.ramp(t=self.p.t_tweezer_squeezer_ramp_1,
         #                         v_start=self.p.v_pd_hf_tweezer_1064_rampdown3_end,

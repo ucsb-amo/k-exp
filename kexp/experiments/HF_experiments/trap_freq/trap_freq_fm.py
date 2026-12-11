@@ -38,7 +38,8 @@ V_PAINT_MIN = -4.985           # awg_tweezer.V_TWEEZER_PAINT_MIN: painting off
 # V_PD1_MAX_HOST = 4.5           # PID1 setpoint guard of this file (library end is 8.4 V; this file never needs more than V_LOAD)
 V_PD1_MAX_HOST = 8.4           # AmJ 11-25: the library load (8.4 V) must pass; nothing above the library value
 V_PD2_MAX_HOST = 9.0           # PID2 setpoint guard (PD2 saturates at 9.86 V)
-X_MOD_MAX_UM = 0.15            # FM guard (0.28 um true lost every atom on 10-20)
+# X_MOD_MAX_UM = 0.15            # FM guard (0.28 um true lost every atom on 10-20)
+X_MOD_MAX_UM = 0.15 * (1.380 / 1.620)   # 0.128 um; FM guard, same tone excursion as before the new map (X_PER_F 1.620e-11 -> 1.380e-11, #101333-101338), 2026-12-01; the 0.28 um above is on the 1.620 map
 AM_DEPTH_MAX = 0.20            # AM guards
 AM_PEAK_AMP_MAX = 0.6
 N_AWG_STEPS_MAX = 20000        # validated AWG program length per shot
@@ -61,7 +62,8 @@ T_TOF = 1.5e-3              # s
 N_REFS = 4                 # zero-amplitude reference values (f_mod_abs = -1 ... -N_REFS), each repeated N_REPEATS times
 N_REPEATS = 4
 WARMUP_SHOTS = 5           # user 11-23
-X_MOD_UM = 0.03        # um at the atoms (X_PER_F 16.2 um/MHz); guard <= 0.15 um
+# X_MOD_UM = 0.03        # um at the atoms (X_PER_F 16.2 um/MHz); guard <= 0.15 um
+X_MOD_UM = 0.03 * (1.380 / 1.620)   # um at the atoms, same tone excursion as before the new map (X_PER_F 1.620e-11 -> 1.380e-11, #101333-101338), 2026-12-01
 T_MOD = 0.1               # s
 T_MOD_RAMP = 0.02         # s, linear ramp-in (never 0: with 0 the cloud is stepped by A at the start)
 # F_GRID_HZ = np.geomspace(1300., 6500., 20)   # Hz, 8.7 % steps; prior f_y 2.75 kHz at 0.15 V (87551, 10-21 trap), range 1.5-5 kHz
@@ -134,7 +136,7 @@ class trap_freq_fm(EnvExperiment, Base):
         self.p.t_tweezer_hold = T_HOLD
         self.p.t_tweezer_mod = T_MOD
         self.p.t_tweezer_mod_ramp = T_MOD_RAMP
-        self.p.x_tweezer_pos_mod = X_MOD_UM * 1.e-6      # m (true um at the atoms, X_PER_F 16.2 um/MHz)
+        self.p.x_tweezer_pos_mod = X_MOD_UM * 1.e-6      # m (um at the atoms, X_PER_F 13.8 um/MHz)
         self.p.amp_tweezer_mod_depth = 0.   # unused by FM
         self.p.f_mod_abs = -1.             # <= 0: zero-amplitude reference (armed + triggered identically)
 
@@ -197,7 +199,7 @@ class trap_freq_fm(EnvExperiment, Base):
             raise ValueError(f'highest FM frequency {fa.max():.0f} Hz has < 4 AWG steps of {dt*1e6:.0f} us per period')
         if T_MOD / dt > N_AWG_STEPS_MAX:
             raise ValueError(f'{T_MOD/dt:.0f} AWG steps > {N_AWG_STEPS_MAX} (validated)')
-        print(f'[FM] x_mod {x} um (= {x*1e-6/1.620e-11/1e3:.2f} kHz of AOD deviation at 16.2 um/MHz), {T_MOD} s, ramp {T_MOD_RAMP} s; '
+        print(f'[FM] x_mod {x} um (= {x*1e-6/1.380e-11/1e3:.2f} kHz of AOD deviation at 13.8 um/MHz), {T_MOD} s, ramp {T_MOD_RAMP} s; '
               f'f_mod {fa.min():.0f}-{fa.max():.0f} Hz ({len(fa)} points, {1/(fa.max()*dt):.1f} steps/period at the top), {N_REFS} reference values, '
               f'{N_REPEATS} repeats = {(len(fa)+N_REFS)*N_REPEATS} shots (+ {WARMUP_SHOTS} warm-ups)')
 

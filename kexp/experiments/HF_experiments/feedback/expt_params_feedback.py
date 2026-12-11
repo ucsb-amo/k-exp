@@ -195,6 +195,17 @@ class ExptParams(expt_params_kexp):
         # slack (above), 0 when the experiment keeps its own slack (its timeline stays as it was); >= 0 (a
         # multiple of 8 ns) as set. FeedbackExpt records the one that ran (0 for the standard loop).
         self.fastest_first_gap_extra_mu = int64(-1)
+        # The fastest loop's gap table (user 2026-12-01: "update fastest loop to support changing gap"):
+        # row = gap pattern, column i = ns added to the gap after pulse i, N_pulses - 1 columns. Each entry is
+        # 0 (chained, the usual gap) or >= 5000 and a multiple of 8 (not chained). It replaces the first-gap
+        # stretch above, so column 0 must be at least that stretch. All zeros = off (the default). Fixed for the run.
+        # Set it as a 2-D array. finish_prepare stores it flat, row after row (N_pulses - 1 entries each), as
+        # floats holding whole ns: array params must be 1-D float arrays, or no feedback run compiles.
+        self.fastest_gap_table_mu = np.zeros(1)
+        # the table row a shot uses (scannable); the gaps used are saved per shot in data.fastest_gap_extra_mu
+        self.fastest_gap_pattern = 0
+        # FeedbackExpt records here whether the table ran (1) or not (0)
+        self.fastest_gap_table_on = 0
         self.t_fifo_mu = int64(18416)
         self.t_raman_set_pretrigger_mu = int64(800) & ~7 # int64(1260)
 

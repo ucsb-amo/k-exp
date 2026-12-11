@@ -14,7 +14,7 @@ class mag_trap(EnvExperiment, Base):
     def prepare(self):
         Base.__init__(self,
                       save_data=True,
-                      camera_select=cameras.xy_basler,
+                      camera_select=cameras.andor,
                       imaging_type=img_types.ABSORPTION,
                       warmup_shots=0)
 
@@ -29,7 +29,7 @@ class mag_trap(EnvExperiment, Base):
         # self.p.v_pd_lightsheet_rampup_end = 7.1
 
         # self.xvar('i_hf_lightsheet_evap1_current',np.linspace(191.9,193.8,6))
-        self.p.i_hf_lightsheet_evap1_current = 192.3
+        # self.p.i_hf_lightsheet_evap1_current = 192.3
         # # self.p.i_hf_lightsheet_evap1_current = 18.
 
         # self.p.t_tof = 1.3992e-3
@@ -37,7 +37,7 @@ class mag_trap(EnvExperiment, Base):
         # # self.p.v_pd_lightsheet_rampup_end = 7.6
  
         # self.xvar('v_pd_hf_lightsheet_rampdown_end',np.linspace(.4,1.4,10))
-        self.p.v_pd_hf_lightsheet_rampdown_end = 0.5 # 0.82
+        # self.p.v_pd_hf_lightsheet_rampdown_end = 0.5 # 0.82
         
         # self.p.t_hf_lightsheet_rampdown=150.e-3
         # self.xvar('t_hf_lightsheet_rampdown',np.linspace(.05,1.5,10))
