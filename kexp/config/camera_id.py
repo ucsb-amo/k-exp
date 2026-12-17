@@ -148,6 +148,12 @@ class diagnostic_frame(diagnostic_frame_waxx):
 
         self.setup()
 
+        # max_exposure_time (2026-12-17): the longest exposure an operator override may give
+        # each image, from where it sits in the sequence at the default params (t_gm 3 ms,
+        # t_d1cmot 10 ms, t_2dmot_prephase 150 ms): the frame stays inside the window it
+        # documents and well clear of the next edge on its trigger line. Gain is overridable
+        # on every image regardless.
+
         # values settled 2026-10-01 (runs 84546-84574). Offsets were ExptParams
         # t_diag_* until 2026-10-19; their history moved here with them.
         # Exposure / gain / ROI were per camera until 2026-10-20 (each image
@@ -161,16 +167,19 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # t = -10 ms saw the push on (84547-84556), 2026-10-01 -> -60 ms #84556, 2026-10-01
         self.img_2dmot = self.image(cameras.basler_2dmot, t_offset=-60.e-3,
                                     exposure_time=3.5e-3, gain=20., roi=[1685, 741, 1959, 1022],
+                                    max_exposure_time=5.e-3, # push on 62 ms after the edge, rolling ROI 15-56 ms
                                     label='2D MOT fluorescence', show='image')
 
         # xy basler: 19 us / 0 dB is the minimum; the MOT-beam frame still saturates at its bright edge
         # mot(): after the 3D beams come on
         self.img_mot_beams_xy = self.image(cameras.xy_basler, t_offset=5.e-3,
                                            exposure_time=19.e-6, gain=0., roi=[382, 398, 943, 755],
+                                           max_exposure_time=1.e-3, # MOT beams just on; load >> 1 ms
                                            label='MOT beams')
         # gm(): after the D1 beams come on; 29 DN at 0 dB (84858-84867) -> its own gain
         self.img_gm_beams_xy = self.image(cameras.xy_basler, t_offset=0.25e-3,
                                           exposure_time=19.e-6, gain=18., roi=[382, 398, 943, 755],
+                                          max_exposure_time=2.5e-3, # inside t_gm (3 ms) from 0.25 ms
                                           label='GM beams')
 
         # z basler: lightsheet frames dropped: this camera does not see the lightsheet (blank up
@@ -178,9 +187,11 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # 2 ms / 20 dB)
         self.img_mot_beams_z = self.image(cameras.z_basler, t_offset=5.e-3,
                                           exposure_time=19.e-6, gain=0., roi=[660, 300, 1260, 900],
+                                          max_exposure_time=1.e-3, # MOT beams just on; load >> 1 ms
                                           label='MOT beams')
         self.img_gm_beams_z = self.image(cameras.z_basler, t_offset=0.,
                                          exposure_time=19.e-6, gain=0., roi=[660, 300, 1260, 900],
+                                         max_exposure_time=2.5e-3, # inside t_gm (3 ms)
                                          label='GM beams')
 
         # MOT basler
@@ -188,6 +199,7 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # (>= 100 ms from the GM edge); not taken for a load shorter than that
         self.img_mot = self.image(cameras.mot_basler, t_offset=-150.e-3, t_stage='t_mot_load',
                                   exposure_time=300.e-6, gain=3., roi=[1607, 632, 2541, 1711],
+                                  max_exposure_time=20.e-3, # ends >= 70 ms before the load does
                                   label='MOT fluorescence', show='image')
         
         # end of cmot_d1(), where GM starts: 0.5 ms before GM end was blank, the ROI exposed after
@@ -196,6 +208,7 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # 84858-84867): the whole GM at full gain
         self.img_gm = self.image(cameras.mot_basler, t_offset=-25.e-3,
                                  exposure_time=3.e-3, gain=30., roi=[1668, 1049, 2373, 1767],
+                                 max_exposure_time=10.e-3, # GM + ramp (~9 ms); dark after
                                  label='GM fluorescence', show='image')
 
         # x basler: shares the MOT basler's trigger line. ROI was [1511, 141, 1729, 788]; moved to
@@ -204,11 +217,13 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # end of the tweezer ramp-up
         self.img_tweezer_load_x = self.image(cameras.x_basler, t_offset=0.,
                                              exposure_time=100.e-6, gain=1.,
+                                             max_exposure_time=1.e-3, # before the evap ramps move
                                              roi=[1134, 158, 1599, 1150], #87302, 2026-10-19
                                              label='tweezer load', show=None)
         # end of the last tweezer evap
         self.img_tweezer_evap_x = self.image(cameras.x_basler, t_offset=1.e-3,
                                              exposure_time=300.e-6, gain=8.,
+                                             max_exposure_time=1.e-3, # 1 ms after the last evap
                                              roi=[631, 95, 1099, 988], #87302, 2026-10-19
                                              label='tweezer evap', show=None)
 

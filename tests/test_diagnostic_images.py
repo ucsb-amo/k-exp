@@ -106,6 +106,26 @@ def test_the_config_carried_over_unchanged():
     assert mot.frame_rois == {"img_mot": [1668, 1049, 2373, 1767], "img_gm": [1668, 1049, 2373, 1767]}
 
 
+def test_every_basler_image_allows_an_exposure_override():
+    """Each diagnostic image declares the longest exposure an operator override
+    may give it (2026-12-17), at or above its own, and the run stream is told."""
+    d = diagnostic_cameras
+    for k, img in d.images().items():
+        assert img.max_exposure_time is not None, k
+        assert img.exposure_time <= img.max_exposure_time, k
+    seen = []
+
+    def make_streams(expt, specs):
+        seen.extend(specs)
+        return [csc.InactiveCameraStream(expt, s["key"], reason="test") for s in specs]
+
+    _bound(enabled=True, make_streams=make_streams)
+    for spec in seen:
+        assert set(spec["frame_max_exposure"]) == set(spec["key"])
+        for k, mx in spec["frame_max_exposure"].items():
+            assert mx == d.images()[k].max_exposure_time
+
+
 def test_apd_plane_entry():
     """The APD-plane camera (2026-11-14; it replaced the tweezer pickoff
     basler, parked in camera_id): an acA640-750um on its own trigger line,
