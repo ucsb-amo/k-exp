@@ -393,6 +393,7 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         if init_ry:
             self.ry_405.init()
             self.ry_980.init()
+            self.ttl.ry_980_fpn_ao_sw.on()
         
     @kernel
     def init_scan_kernel(self,two_d_tweezers = False):
