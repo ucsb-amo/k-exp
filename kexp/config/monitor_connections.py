@@ -11,7 +11,7 @@ Light on purpose: the server, the Device Control GUI and
 imported inside the agent process.
 """
 
-from waxx.util.device_state.connections import Connection
+from waxx.util.device_state.connections import NETWORK_TIMEOUT_HINT, Connection
 
 from kexp.config.ip import AWG_IP
 
@@ -35,6 +35,7 @@ AWG_CONNECTION = Connection(
     confirm="The AWG card is stopped: the tweezer AOD gets no RF from it until it is "
             "connected again and traps are applied.",
     open_timeout_s=T_AWG_OPEN_WAIT_IN_USE + 20.,
+    timeout_hint=NETWORK_TIMEOUT_HINT,
 )
 
 MONITOR_CONNECTIONS = (AWG_CONNECTION,)
