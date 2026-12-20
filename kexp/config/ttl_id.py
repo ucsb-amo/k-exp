@@ -56,8 +56,8 @@ class ttl_frame(ttl_frame_waxx):
         self.b_field_stab_SRS_blanking_input = self.assign_ttl_out(50)
         self.mot_basler_trigger = self.assign_ttl_out(51)
         self.ry_980_sw = self.assign_ttl_out(52)
-        self.phase_lock_beam_enable = self.assign_ttl_out(53)
-        self.ry_phase_lock_ao_sw_ttl = self.assign_ttl_out(54)
+        self.ry_405_cable1 = self.assign_ttl_out(53)
+        self.ry_980_fpn_ao_sw = self.assign_ttl_out(54)
         self.apd_plane_camera=self.assign_ttl_out(55)
         self.ry_intensity_pid_clear = self.assign_ttl_out(56)
         
