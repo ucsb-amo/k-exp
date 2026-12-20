@@ -169,7 +169,7 @@ def test_kexp_camera_bar_is_the_five_k_machine_cameras(qapp, monkeypatch):
     opened = []
     bar = CamConnBar(types.SimpleNamespace(get_camera=lambda p: opened.append(p.key)), QPlainTextEdit())
     assert [b.camera_name for b in bar.buttons] == list(kexp_live_od.CAMERA_BAR_KEYS)
-    assert len(bar.buttons) == 5 and opened == []
+    assert len(bar.buttons) == 4 and opened == []
     for key in kexp_live_od.CAMERA_BAR_KEYS:            # the attribute names the old bar had
         assert getattr(bar, f"{key}_button") is bar.get_button(key)
 

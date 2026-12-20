@@ -14,7 +14,11 @@ db; kexp.config.camera_id builds the camera table.
 # the camera buttons in the remote viewer, which follows the CAMERA_STATE
 # broadcast. Before the move to waxx the local bar was laid out in this order and
 # the broadcast listed x before z; there is now one order.)
-CAMERA_BAR_KEYS = ("xy_basler", "basler_2dmot", "z_basler", "x_basler", "andor")
+# CAMERA_BAR_KEYS = ("xy_basler", "basler_2dmot", "z_basler", "x_basler", "andor")
+# x_basler off 2026-12-19 (user): the beacon Basler server serves it, as it does the
+# MOT basler, so remote viewers get its small-picture stream. Runs still take its
+# diagnostic images, from that server. To use it as a run's camera, put it back.
+CAMERA_BAR_KEYS = ("xy_basler", "basler_2dmot", "z_basler", "andor")
 # Opened as soon as the window starts. None: every camera starts closed, as before.
 CAMERAS_OPEN_ON_START = ()
 # Camera host mode only (LiveODConfig.use_camera_host): opened when the host
