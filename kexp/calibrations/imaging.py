@@ -83,8 +83,13 @@ def integrator_calibration(amp_imaging, t_imaging):
 ######
 
 # with PID, valid for 174-182 A from run 74714
-slope_imaging_frequency_per_i_transducer_hf_pid = -4.093511e6
-yintercept_imaging_frequency_per_i_transducer_hf_pid = 1.79155e8 - 7.2e6
+# slope_imaging_frequency_per_i_transducer_hf_pid = -4.093511e6
+# yintercept_imaging_frequency_per_i_transducer_hf_pid = 1.79155e8 - 7.2e6
+# with PID, valid for 176-193 A: #104826, 2026-12-20 (user asked for this update). |1,-1> F=1 HF BEC, PID set point ramped from 182 A,
+# 30 ms settle, 3 ms TOF, Andor absorption; Lorentzian centres at 176-193 A (FWHM 6-8.5 MHz), line fit slope -4.1708 +- 0.0246 MHz/A,
+# intercept 191.35 +- 4.48 MHz (errors scaled by sqrt(chi2/dof), chi2 24.6/5). At 182 A: -567.75 MHz (library frequency_detuned_hf_f1m1 -568).
+slope_imaging_frequency_per_i_transducer_hf_pid = -4.1708e6 #104826, 2026-12-20
+yintercept_imaging_frequency_per_i_transducer_hf_pid = 1.9135e8 #104826, 2026-12-20
 
 # no pid, taken over 184 - 220 (rough evap currents)
 slope_imaging_frequency_per_i_transducer_hf = -4.173950e+06

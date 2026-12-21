@@ -100,3 +100,23 @@ def magnetic_field_to_i_transducer(b) -> TFloat:
     i = (b - y_intercept_G) / slope_G_per_A
     i = slope_i_transducer_per_i_supply * i + offset_i_transducer_per_i_supply
     return i
+
+####
+# Field vs outer-coil PID current SET POINT at high field, measured 2026-12-20 (user asked for a field vs PID current calibration).
+# |1,-1> -> |2,-2> Raman line (pi pulse, absorption of |1,-1>) at 176, 178, 182, 186, 190, 193 A, runs 104828-104833; each line
+# centre converted to a field with kamo's diagonalization (Potassium39.get_magnetic_field_from_ground_state_transition_frequency).
+# Straight line: 2.8486 +/- 0.0036 G/A, intercept 1.92 +/- 0.66 G (errors scaled by sqrt(chi2/dof), chi2 37.2/4); residuals <= 0.10 G.
+# Valid 176-193 A with the PID on, after a 20 ms ramp from 182 A and 30 ms settle. The line centres include unmeasured density and
+# light shifts (kHz level, ~0.01 G). analysis: C:\lab\skynet_log\outputs\2026-12-19_22-30_tweezer_recover\scale\field_fit.py
+slope_G_per_A_pid_hf = 2.8486 #104828-104833, 2026-12-20
+y_intercept_G_pid_hf = 1.92 #104828-104833, 2026-12-20
+
+@portable
+def i_pid_to_magnetic_field(i_pid) -> TFloat:
+    """Field (G) at the atoms for an outer-coil PID current set point (A), high field (176-193 A measured)."""
+    return slope_G_per_A_pid_hf * i_pid + y_intercept_G_pid_hf
+
+@portable
+def magnetic_field_to_i_pid(b) -> TFloat:
+    """Outer-coil PID current set point (A) for a field (G), high field (503-552 G measured)."""
+    return (b - y_intercept_G_pid_hf) / slope_G_per_A_pid_hf
