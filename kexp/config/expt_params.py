@@ -136,7 +136,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_lightsheet_rampdown = 1.1
         # self.t_hf_lightsheet_rampdown = 0.3
         # self.t_hf_lightsheet_rampdown = 0.45 #90212+90213, 2026-10-30  # four-knob bundle, see t_mot_load_total
-        self.t_hf_lightsheet_rampdown = .27 #91427+91428+91434, 2026-11-02  # six-knob evap bundle (+0.8 s/shot), user OK
+        # self.t_hf_lightsheet_rampdown = .27 #91427+91428+91434, 2026-11-02  # six-knob evap bundle (+0.8 s/shot), user OK
+        self.t_hf_lightsheet_rampdown = 0.5 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         self.t_hf_lightsheet_rampdown2 = .74
         self.t_lf_lightsheet_rampdown2 = .02
         # self.t_lightsheet_rampdown3 = 200.e-3
@@ -153,11 +154,13 @@ class ExptParams(ExptParamsWaxx):
         self.t_hf_tweezer_1064_ramp = 0.19 # 0.16 # .285
         # self.t_hf_tweezer_1064_rampdown = 550.e-3 # 200.e-3
         # self.t_hf_tweezer_1064_rampdown = 0.2 #87461, 2026-10-20
-        self.t_hf_tweezer_1064_rampdown = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
+        # self.t_hf_tweezer_1064_rampdown = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
+        self.t_hf_tweezer_1064_rampdown = 0.6 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # self.t_hf_tweezer_1064_rampdown2 = 300.e-3
         # self.t_hf_tweezer_1064_rampdown2 = 0.1 #87461, 2026-10-20
         # self.t_hf_tweezer_1064_rampdown2 = 0.2 #90212+90213, 2026-10-30  # four-knob bundle, see t_mot_load_total
-        self.t_hf_tweezer_1064_rampdown2 = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
+        # self.t_hf_tweezer_1064_rampdown2 = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
+        self.t_hf_tweezer_1064_rampdown2 = 0.15 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         self.t_tweezer_1064_adiabatic_stretch_ramp = .322
         self.t_tweezer_single_move = 4.e-3
         self.t_tweezer_movement_dt = 10.e-6
@@ -265,9 +268,9 @@ class ExptParams(ExptParamsWaxx):
 
         self.i_mot = 23.
 
-        self.v_zshim_current = .42
-        self.v_xshim_current = 2.2
-        self.v_yshim_current = 0.0
+        self.v_zshim_current = .25
+        self.v_xshim_current = 1.4
+        self.v_yshim_current = 1.3
 
         #D2 CMOT
         self.detune_d2_c_d2cmot = -0.9
@@ -295,15 +298,15 @@ class ExptParams(ExptParamsWaxx):
         self.i_cmot = self.i_mot
         
         #GM
-        self.pfrac_d1_c_gm = .79
+        self.pfrac_d1_c_gm = .75
         self.pfrac_d1_r_gm = .89
 
         self.pfrac_c_gmramp_end = 0.05
-        self.pfrac_r_gmramp_end = 0.5
+        self.pfrac_r_gmramp_end = 0.8
 
-        self.v_xshim_current_gm = 0.25
-        self.v_yshim_current_gm = 2.14
-        self.v_zshim_current_gm = 0.85
+        self.v_xshim_current_gm = 0.20
+        self.v_yshim_current_gm = 1.38
+        self.v_zshim_current_gm = 0.8
 
         self.detune_d1_c_gm = 7.5 # 7.37F
         # self.pfrac_d1_c_gm = .736 # there is an ND on this photodiode -- much higher power/volt than the repump
@@ -317,10 +320,10 @@ class ExptParams(ExptParamsWaxx):
         self.n_gmramp_steps = 100
 
         # mag trap
-        self.i_magtrap_init = 79.
-        self.i_magtrap_ramp_end = 100.
+        self.i_magtrap_init = 97.
+        self.i_magtrap_ramp_end = 85.
 
-        self.v_xshim_current_magtrap = 2.3
+        self.v_xshim_current_magtrap = 1.3
         self.v_yshim_current_magtrap = 0.
         self.v_zshim_current_magtrap = 0.0
         
@@ -359,14 +362,17 @@ class ExptParams(ExptParamsWaxx):
         self.v_pd_lf_tweezer_1064_rampdown2_end = .18
         self.v_pd_lf_tweezer_1064_rampdown3_end = 2.
 
-        self.v_pd_hf_tweezer_1064_ramp_end = 8.4
+        # self.v_pd_hf_tweezer_1064_ramp_end = 8.4
+        self.v_pd_hf_tweezer_1064_ramp_end = 3.5 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         self.v_pd_hf_tweezer_1064_rampdown_end = 0.16 #87461, 2026-10-20
         # self.v_pd_hf_tweezer_1064_rampdown2_end = 0.5
-        self.v_pd_hf_tweezer_1064_rampdown2_end = 0.85 # taken at the new PID2 map (#96059), 2026-11-20
+        # self.v_pd_hf_tweezer_1064_rampdown2_end = 0.85 # taken at the new PID2 map (#96059), 2026-11-20
+        self.v_pd_hf_tweezer_1064_rampdown2_end = 3.0 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         self.n_tweezer_ramp_steps = 200
         # HF tweezer evap 1 painting law: paint_frac = (P/P_max)**e (0.3333 = constant trap frequency)
         # self.paint_amp_exponent_hf_tweezer = 1.0 #87461 (e 0.85-1 best), 2026-10-20
-        self.paint_amp_exponent_hf_tweezer = 1.25 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
+        # self.paint_amp_exponent_hf_tweezer = 1.25 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
+        self.paint_amp_exponent_hf_tweezer = 1.4 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # HF evap 2: PID2 start = this x tweezer_vpd1_to_vpd2(evap-1 end) (bias low: integral2 preload at AO2's peak)
         self.fraction_hf_tweezer_evap2_start = 0.95 #87461, 2026-10-20
         # HF evap 2: 1. = painting held at its evap-1 end value; 0. = constant-trap-frequency law in PID2 units
