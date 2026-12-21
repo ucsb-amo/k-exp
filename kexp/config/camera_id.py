@@ -34,11 +34,7 @@ class camera_frame(camera_frame_waxx):
                                 amp_absorption=.2, exposure_time_abs=10.e-6, em_gain_abs=300.,
                                 amp_fluorescence=0.5, exposure_time_fluor=25.e-6, em_gain_fluor=1.,
                                 amp_dispersive=0.2, exposure_time_dispersive=5.e-6, em_gain_dispersive=300.,
-                                # magnification=16.4, # based on run 49189, updated 2025-11-20
-                                # magnification=19.27, #101293+101296+101297, 2026-12-01  # +/- 0.47 (fit SE only): zero-field free fall 11.79 +/- 0.29 px/ms^2 set equal to g = 9.79 m/s^2 (0.830 um/px, 16 um pixel); assumes gravity is the only force; user OK
-                                magnification=20.02, #101314, 2026-12-01  # +/- 0.49 (fit SE only): zero-field free fall 12.25 +/- 0.30 px/ms^2 (12 TOFs 0.5-2.25 ms, 15 repeats, chi2 7.0/10) set equal to g = 9.79 m/s^2 (0.799 um/px, 16 um pixel); release at rest, gravity the only force; this run alone, not pooled (user)
-                                # t_light_only_image_delay=F50.e-3, # 2026-09-23
-                                # t_dark_image_delay=50.e-3, # 2026-09-23
+                                magnification=18.61, #104814+104815, 2026-12-20  # +/- 0.21 (fit SE only): zero-field free fall of a non-BEC
                                 t_light_only_image_delay=30.e-3, # 2026-09-23
                                 t_dark_image_delay=30.e-3, # 2026-09-23
                                 hs_speed=0, preamp=2,
@@ -75,7 +71,8 @@ class camera_frame(camera_frame_waxx):
                                     exposure_time_abs = 19.e-6, amp_absorption = 0.248,
                                     exposure_time_dispersive = 100.e-6, amp_dispersive = 0.248,
                                     # magnification=0.75 (BaslerParams default, unverified)
-                                    magnification=24.67, #101333-101338, 2026-12-01  # +/- 0.72: 3.45 um / 0.1398 um/px at the atoms, tweezer spot 98.67 +/- 0.27 px/MHz vs Andor cloud 17.26 +/- 0.27 px/MHz at magnification 20.02. Effective, for the tweezer spot: assumes this camera is focused on the atom plane; the 3.45 um pixel is the default, unchecked for this camera
+                                    magnification=23.04, #104816-104822, 2026-12-20  # +/- 0.46: 3.45 um / 0.1498 um/px at the atoms, tweezer spot 99.06 +/- 0.53 px/MHz vs the cloud 17.25 +/- 0.27 px/MHz on the main camera at magnification 18.61. Effective, for the tweezer spot (camera probably defocused); 3.45 um pixel unchecked; user OK 12-20
+                                    # magnification=24.67, #101333-101338, 2026-12-01  # +/- 0.72: 3.45 um / 0.1398 um/px at the atoms, tweezer spot 98.67 +/- 0.27 px/MHz vs Andor cloud 17.26 +/- 0.27 px/MHz at magnification 20.02. Effective, for the tweezer spot: assumes this camera is focused on the atom plane; the 3.45 um pixel is the default, unchecked for this camera
                                     trigger_source='Line2',
                                     trigger_ttl=_ttl.mot_basler_trigger)
 
