@@ -321,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     overview_panel = ClientPanel(
         "_running_servers", "Running Servers",
         body_factory=lambda _e=entries: RunningServersPanel(_e, confirm=confirm_server_action),
+        icon="🚦",
     )
     overview_spec = PanelSpec(id="_running_servers", label="Running Servers", default_dock_area="right")
     placements.append(placement_for(overview_spec, overview_panel, layout, realize_eagerly=True))
@@ -341,8 +342,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     win.attach_log_panel(log_panel)
     win.set_auto_layout_hints(host_config.load_auto_layout_hints(), host_config.load_auto_layout_stacks())
+    win.set_search_words(host_config.load_panel_search_words())
     com_ids = {spec.id for spec in specs if spec.com_label}
     win.register_supervisors(supervisors, com_ids=com_ids, labels=labels)
+    win.set_server_confirm(confirm_server_action)      # the Servers menu asks like the panels do
     win.register_links(links)
     win.set_autostart(sorted(autostart))
     # kdash on any lab PC can list and close this dashboard (refused while a

@@ -296,6 +296,7 @@ class DiagnosticViewer(QWidget):
         note = QLabel("filled: at the reference's settings and frame size · hollow: not · "
                       "dashed: reference, dotted: ±1 σ")
         note.setStyleSheet(f"color: {theme.FG_MUTED};")
+        note.setWordWrap(True)          # one long line would set the window's minimum width
         row.addWidget(note, 1)
         tl.addLayout(row)
         self.trend = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem()})

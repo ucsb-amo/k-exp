@@ -13,18 +13,13 @@ from waxx.util.dashboard.embed_helpers import (
 
 class PrecilaserPanel(StagedCollapsePanel):
     # Vertical-collapse stages, first to hide first.  A stage hides below its
-    # threshold (px), or sooner if what is left would not fit.  The Current
-    # readout is in no stage: it never hides, and its height is the panel's
-    # minimum height.
+    # threshold (px), or sooner if what is left would not fit.  The Status
+    # lights (faults, laser on), the Current readout and the Controls (Ramp On
+    # / Ramp Off / Interrupt) are in no stage: they never hide, and their
+    # height is the panel's minimum height.
     _COLLAPSE_STAGES = (
-        # Hide Telemetry + Logs dropdowns first.
+        # The Telemetry + Logs dropdowns.
         (260, ("telem_wrap", "log_wrap")),
-        # Then the Status panel — one ~20 px indicator row, and every
-        # indicator state is also visible in Telemetry.
-        (170, ("status_panel",)),
-        # The Controls (Ramp On / Ramp Off) box survives well past that;
-        # it is a single button row and the thing operators reach for.
-        (110, ("control_panel",)),
     )
 
     def __init__(self, parent=None):

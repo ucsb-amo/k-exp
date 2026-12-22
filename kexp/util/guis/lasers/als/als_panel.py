@@ -19,18 +19,13 @@ class AlsPanel(StagedCollapsePanel):
     """
 
     # Vertical-collapse stages, first to hide first.  A stage hides below its
-    # threshold (px), or sooner if what is left would not fit.  The Power and
-    # Optical Output readouts are in no stage: they never hide, and their
-    # height is the panel's minimum height.
+    # threshold (px), or sooner if what is left would not fit.  The System
+    # lights, the Power and Optical Output readouts and the Controls (Startup
+    # / Shutdown) are in no stage: they never hide, and their height is the
+    # panel's minimum height.
     _COLLAPSE_STAGES = (
-        # Hide telemetry + activity log dropdowns first.
+        # The telemetry + activity log dropdowns.
         (270, ("telem_group", "log_box")),
-        # Then the System panel — one ~20 px indicator row, and the same
-        # states are readable from the power/optical readouts.
-        (180, ("status_panel",)),
-        # Last resort: the Controls box (Startup / Shutdown).  It is a
-        # single button row now, so it survives much deeper collapse.
-        (110, ("control_panel",)),
     )
 
     def __init__(self, parent=None):

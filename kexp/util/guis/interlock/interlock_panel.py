@@ -88,9 +88,21 @@ class _InterlockBodyBase(WidgetPanelBase):
         outer.setContentsMargins(6, 4, 6, 4)
         outer.setSpacing(4)
 
-        # Two-column body: status + kill stacked vertically on the left,
-        # plot fills the right.  Gives the plot the full panel height
-        # instead of cramping it under a wide top bar.
+        # The state, across the full width so that it is never cut.  Its reason
+        # has its own line beside the Magnets button, not above it: the button
+        # must not move when the state changes.
+        self._status_btn = QPushButton("Connecting…", self)
+        self._status_btn.setEnabled(False)
+        self._status_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        outer.addWidget(self._status_btn)
+        self._reason_lbl = QLabel("", self)
+        self._reason_lbl.setWordWrap(True)
+        self._reason_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._reason_lbl.setStyleSheet("QLabel { font-size: 13px; font-weight: 600; }")
+        self._reason_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._apply_status_style(_sm.STATE_UNKNOWN, "connecting…")
+
+        # Below it: controls and readings on the left, reason and plot on the right.
         body_row = QHBoxLayout()
         body_row.setSpacing(8)
         outer.addLayout(body_row, 1)
@@ -98,13 +110,7 @@ class _InterlockBodyBase(WidgetPanelBase):
         left_col = QVBoxLayout()
         left_col.setSpacing(4)
 
-        self._status_btn = QPushButton("Connecting…", self)
-        self._status_btn.setEnabled(False)
-        self._status_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._apply_status_style(_sm.STATE_UNKNOWN, "connecting…")
-        left_col.addWidget(self._status_btn)
-
-        # Server-only Magnets toggle (sits directly under Interlock OK).
+        # Server-only Magnets toggle (sits directly under the state).
         if not self._read_only:
             self._magnets_btn = QPushButton("Magnets …", self)
             self._magnets_btn.setEnabled(False)
@@ -143,7 +149,11 @@ class _InterlockBodyBase(WidgetPanelBase):
 
         # Plot (lazy import to avoid blocking the panel).
         self._plot_group = CollapsibleGroupBox("Temperature / Flow", expanded=True)
-        body_row.addWidget(self._plot_group, 1)
+        right_col = QVBoxLayout()
+        right_col.setSpacing(4)
+        right_col.addWidget(self._reason_lbl)
+        right_col.addWidget(self._plot_group, 1)
+        body_row.addLayout(right_col, 1)
         self._init_plot()
 
         # IT13: react to sleep/wake.
@@ -276,8 +286,10 @@ class _InterlockBodyBase(WidgetPanelBase):
         age = snap.get("last_data_age_s")
         self._temp_lbl.setText(f"Temp: {temp:.2f} °C" if isinstance(temp, (int, float)) else "Temp: --")
         if flow:
-            flow_txt = "  ".join(f"F{k}={v:.2f}V" for k, v in sorted(flow.items()))
-            self._flow_lbl.setText(f"Flow: {flow_txt}")
+            # Two readings a line: four do not fit the column.
+            reads = [f"F{k}={v:.2f}V" for k, v in sorted(flow.items())]
+            lines = ["  ".join(reads[i:i + 2]) for i in range(0, len(reads), 2)]
+            self._flow_lbl.setText("Flow: " + "\n      ".join(lines))
         else:
             self._flow_lbl.setText("Flow: --")
         if isinstance(age, (int, float)):
@@ -339,13 +351,12 @@ class _InterlockBodyBase(WidgetPanelBase):
     def _apply_status_style(self, state: str, msg: str, label: Optional[str] = None) -> None:
         bg, fg, state_label = _STATE_COLOR.get(state, _STATE_COLOR[_sm.STATE_UNKNOWN])
         label = label or state_label
-        # When everything's OK, show just the label — no noisy suffix.
-        if state == _sm.STATE_OK or not msg:
-            text = label
-        else:
-            text = f"{label} — {msg}"
-        self._status_btn.setText(text)
-        self._status_btn.setToolTip(text)  # full text; the pill truncates
+        # When everything's OK, show just the label — no noisy reason.
+        reason = "" if state == _sm.STATE_OK else msg
+        self._status_btn.setText(label)
+        self._status_btn.setToolTip(f"{label} — {reason}" if reason else label)
+        self._reason_lbl.setText(reason)
+        self._reason_lbl.setVisible(bool(reason))
         # Every snapshot lands here: restyle only on a change.
         set_style_if_changed(
             self._status_btn,

@@ -107,7 +107,7 @@ AUTO_LAYOUT_HINTS: dict[str, dict] = {
     "device_control":    {"tier": "primary",  "family": "run",       "min": (1100, 560), "pref": (1600, 680)},
     "basler":            {"tier": "primary",  "family": "camera",    "min": (640, 480),  "pref": (1000, 760)},
     "monitor":           {"tier": "primary",  "family": "run",       "min": (700, 260),  "pref": (1100, 420)},
-    "interlock":         {"tier": "frequent", "family": "interlock", "min": (600, 160),  "pref": (1400, 240)},
+    "interlock":         {"tier": "primary",  "family": "interlock", "min": (600, 160),  "pref": (1400, 240)},
     "als":               {"tier": "frequent", "family": "lasers",    "min": (320, 360),  "pref": (380, 480)},
     "precilaser":        {"tier": "frequent", "family": "lasers",    "min": (320, 360),  "pref": (380, 480)},
     "diagnostic_viewer": {"tier": "frequent", "family": "camera",    "min": (500, 400),  "pref": (900, 600)},
@@ -133,7 +133,8 @@ AUTO_LAYOUT_HINTS: dict[str, dict] = {
 #              its own.  A rule also covers any part of its list, so a fallback
 #              that enlarges an earlier stack lists that stack's panels again.
 # Panels not shown (or not in this dashboard) are skipped.
-_CONTROL_STACK = ["ethernet_relay", "remote_control", "_running_servers", "interlock"]
+# Interlock is in no stack: its state stays on screen.
+_CONTROL_STACK = ["ethernet_relay", "remote_control", "_running_servers"]
 AUTO_LAYOUT_STACKS: list[dict] = [
     {"stack": ["precilaser", "als"],                                    "when": "always"},
     {"stack": ["raman_intensity", "raman_fp_lock"],                     "when": "always"},
@@ -144,3 +145,25 @@ AUTO_LAYOUT_STACKS: list[dict] = [
     {"stack": ["device_control", "tpi", "pdxc"],                        "when": "cramped"},
     {"stack": ["magnetometer", "keysight"] + _CONTROL_STACK + ["_log"], "when": "cramped"},
 ]
+
+# Find panel (Ctrl+F): words that find a panel besides its title.
+PANEL_SEARCH_WORDS: dict[str, str] = {
+    "monitor":           "queue run jobs loops live control",
+    "device_control":    "dds dac ttl composite shutter channels",
+    "basler":            "basler cameras images",
+    "diagnostic_viewer": "images frames fluorescence reference",
+    "interlock":         "magnets flow temperature water trip safety",
+    "als":               "amplifier laser",
+    "precilaser":        "seed laser",
+    "raman_fp_lock":     "fabry perot cavity",
+    "raman_intensity":   "pid power",
+    "magnetometer":      "magnetic field",
+    "bristol":           "wavelength frequency",
+    "keysight":          "power supply supplies current voltage",
+    "tpi":               "rf frequency synthesizer",
+    "powermeter":        "laser power",
+    "pdxc":              "beamsplitter stage motor",
+    "ethernet_relay":    "magnets switch",
+    "_running_servers":  "start stop restart crashed",
+    "_log":              "errors warnings messages",
+}
