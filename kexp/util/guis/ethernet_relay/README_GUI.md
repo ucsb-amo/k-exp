@@ -12,9 +12,12 @@ notebooks and scripts ask the interlock server (`kexp.control.ethernet_relay.Eth
 the client). The panel's status read is the relay state the interlock server last read
 (it polls every 5 s); opening more panels adds no relay traffic.
 
-- **Magnet button**: "INH - Reset?" sends the interlock's `ENABLE_MAGNETS`, so it is
+- **Magnet button**: asks before both. "Enable Magnets…" sends the interlock's `ENABLE_MAGNETS`, so it is
   refused while the interlock is tripped, before PLC data arrives, while the relay is not
-  answering, or during a magnet kill; the panel says why. "ON" sends `DISABLE_MAGNETS`.
+  answering, or during a magnet kill; the panel says why. "Kill Magnets…" sends
+  `DISABLE_MAGNETS`. Until the first reading arrives there is nothing to click.
+- **Flashing red tab**: in a dashboard, the panel's tab and title bar flash red while the
+  relay last read the magnets inhibited (the Interlock panel's do while it is tripped).
 - **ARTIQ restart**: runs on the interlock server as one job (satellites, then main, for
   the full restart). A restart the server has to abort (it is stopped) restores the
   crates' power first.

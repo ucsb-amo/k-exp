@@ -312,7 +312,10 @@ SERVER_SPECS: list[ServerSpec] = [
         help="Watches the temperature and water flow of the magnet coils, and cuts the magnets' "
              "power if something is wrong. It is a backup: a separate box of electronics, the "
              "PLC, is the main protection.",
+        help_colors="The title bar and tab flash red while the interlock is tripped.",
         body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel", "InterlockPanel"),
+        # built at startup, also behind another tab: its tab flashes red while tripped
+        realize_eagerly=True,
         server_cmd=[_PY, "-m", "kexp.util.guis.interlock.interlock_server"],
         cwd=_REPO,
         server_id="interlock",

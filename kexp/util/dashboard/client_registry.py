@@ -50,7 +50,11 @@ CLIENT_SPECS: list[ClientSpec] = [
         help="A box of switches that turns three things on and off: the potassium atom sources, "
              "the magnets' power, and ARTIQ, the electronics that run the experiment. The clicks "
              "are real and affect everyone. It works through the interlock server.",
+        help_colors="The title bar and tab flash red while the magnets are inhibited.",
         body_factory=_lazy_panel("kexp.util.guis.ethernet_relay.ethernet_relay_panel", "EthernetRelayPanel"),
+        # built at startup, also behind another tab: its tab flashes red while
+        # the magnets are inhibited
+        realize_eagerly=True,
         default_dock_area="right",
         default_placement="tab",
         tab_group="control",
@@ -213,8 +217,10 @@ CLIENT_SPECS: list[ClientSpec] = [
              "and water flow. Here you can only look; the buttons for the magnets are in the "
              "server dashboard's Interlock panel.",
         help_colors="Same as the Interlock state pill: green OK, yellow warmup, red tripped, "
-                    "dark red safe mode, orange relay not answering, gray unknown.",
+                    "dark red safe mode, orange relay not answering, gray unknown. The title "
+                    "bar and tab flash red while it is tripped.",
         body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel", "InterlockClientPanel"),
+        realize_eagerly=True,          # its tab flashes red while tripped
         default_dock_area="top",
         default_visible=False,
     ),
