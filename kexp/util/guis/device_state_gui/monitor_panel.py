@@ -185,5 +185,10 @@ class MonitorClientPanel(WidgetPanelBase):
         # scrolls on its own inside the GUI.
         embed_main_window(self, self._gui)
 
+    def content_loaded(self) -> bool:
+        """False until the channel cards are there (they come from the monitor
+        server); the dashboard keeps their room free until then."""
+        return bool(self._gui.device_widgets)
+
 
 __all__ = ["MonitorPanel", "MonitorClientPanel"]
