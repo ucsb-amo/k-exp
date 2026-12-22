@@ -272,6 +272,11 @@ class _InterlockBodyBase(WidgetPanelBase):
         # Older servers send no plc_inhibiting: the last frame's trip flag.
         plc_inhibiting = bool(snap.get("plc_inhibiting", snap.get("plc_tripped", False)))
 
+        # The tab flashes red from a trip until a reading says it is over; a lost
+        # link does not stop it.  interlock_state: the state without the relay note.
+        tripped = _sm.STATE_TRIPPED in (state, snap.get("interlock_state")) or plc_inhibiting
+        self.set_alert("The interlock is tripped." if tripped else "")
+
         # Metric labels.  JSON converts integer dict keys to strings on the
         # wire, so the snapshot's flow_v has '1'/'2'/'3'/'4' as keys.  Coerce
         # to int-keyed dict for downstream code.

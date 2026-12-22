@@ -45,6 +45,9 @@ CLIENT_SPECS: list[ClientSpec] = [
         label="Ethernet Relay",
         icon="🔌",
         body_factory=_lazy_panel("kexp.util.guis.ethernet_relay.ethernet_relay_panel", "EthernetRelayPanel"),
+        # built at startup, also behind another tab: its tab flashes red while
+        # the magnets are inhibited
+        realize_eagerly=True,
         default_dock_area="right",
         default_placement="tab",
         tab_group="control",
@@ -169,6 +172,7 @@ CLIENT_SPECS: list[ClientSpec] = [
         label="Interlock (read-only view)",
         icon="🔒",
         body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel", "InterlockClientPanel"),
+        realize_eagerly=True,          # its tab flashes red while tripped
         default_dock_area="top",
         default_visible=False,
     ),

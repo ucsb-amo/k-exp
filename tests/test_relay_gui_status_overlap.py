@@ -110,7 +110,8 @@ def test_a_slow_status_read_blocks_further_ticks(gui):
     relay.release.set()
     assert first.wait(5000)
     assert _spin(lambda: g.status_indicator.text() == "OFF")
-    assert g.magnet_status_btn.text() == "ON"
+    assert g.magnet_indicator.text() == "ENABLED"
+    assert g.magnet_status_btn.text() == "Kill Magnets…"
 
     g.update_status()                # the next tick starts a new read
     assert _spin(lambda: len(relay.read_calls) == 2)
@@ -168,7 +169,9 @@ def test_a_refused_enable_is_said_in_words_not_shown_as_error(gui, monkeypatch):
     def refuse():
         raise RelayRefused("tripped")
     relay.enable_magnets = refuse
-    g.magnet_status = False                 # button reads "INH - Reset?" -> magnet_on
+    monkeypatch.setattr(mod.QMessageBox, "question",
+                        lambda *a: mod.QMessageBox.StandardButton.Yes)
+    g.update_magnet_status_button(False)    # button reads "Enable Magnets…" -> magnet_on
     g.toggle_magnet()
     assert _spin(lambda: shown)
     assert shown == ["The magnets were not enabled: the interlock is tripped."]

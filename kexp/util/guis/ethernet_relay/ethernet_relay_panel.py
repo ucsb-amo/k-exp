@@ -12,6 +12,14 @@ class EthernetRelayPanel(WidgetPanelBase):
 
         self._gui = EthernetRelayGUI()
         embed_main_window(self, self._gui)
+        self._gui.magnets_inhibited_changed.connect(self._on_magnets_inhibited)
+
+    def _on_magnets_inhibited(self, inhibited: bool) -> None:
+        self.set_alert("The magnets are inhibited by the ethernet relay." if inhibited else "")
+
+    def cleanup(self) -> None:
+        self._gui.stop()
+        super().cleanup()
 
 
 __all__ = ["EthernetRelayPanel"]

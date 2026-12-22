@@ -13,6 +13,8 @@ from kexp.control.ethernet_relay import (EthernetRelay, RelayRefused, SOURCE_REL
                                           ARTIQ_RESTART_TIME_S,
                                           ARTIQ_SATELLITE_MAIN_RESTART_OFFSET_S)
 
+from waxx.util.guis.qt_upkeep import set_style_if_changed
+
 logger = logging.getLogger("kexp.dashboard.client.ethernet_relay")
 
 # The interlock's reasons for refusing Enable, as a person reads them.
@@ -146,12 +148,19 @@ class EthernetRelayGUI(QMainWindow):
     # it last read (it polls the relay every 5 s itself); it never makes the
     # server contact the relay.
     STATUS_PROBE_KWARGS = {'fresh': False}
+    # A status read with no interlock server looks for it for about 3 s: how
+    # long stop() waits for one before the window goes.
+    STOP_WAIT_MS = 4000
+
+    # True: the magnets have just read inhibited; False: enabled.  The last
+    # state read stands while the relay cannot be read.
+    magnets_inhibited_changed = pyqtSignal(bool)
 
     def __init__(self, relay=None):
         super().__init__()
         self.relay = EthernetRelay() if relay is None else relay
         self.source_status = False
-        self.magnet_status = False
+        self.magnet_status = None      # True enabled, False inhibited, None not read yet
         self.operation_in_progress = False
         # Serializes every worker's use of self.relay (one shared socket).
         self._relay_lock = threading.Lock()
@@ -303,11 +312,23 @@ class EthernetRelayGUI(QMainWindow):
         source_layout.addLayout(button_layout)
         
         # Magnet Inhibit Control Group
-        magnet_group = QGroupBox("Magnet Enable Status")
+        magnet_group = QGroupBox("Magnet Control")
         magnet_layout = QVBoxLayout(magnet_group)
         
-        # Combined status display and control button
-        self.magnet_status_btn = QPushButton("UNKNOWN")
+        magnet_status_layout = QHBoxLayout()
+        magnet_status_label = QLabel("Magnet Status:")
+        magnet_status_label.setFont(QFont("Arial", 10))
+        self.magnet_indicator = QLabel("UNKNOWN")
+        self.magnet_indicator.setFont(QFont("Arial", 10))
+        self.magnet_indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.magnet_indicator.setMinimumWidth(self.STATUS_MIN_WIDTH)
+        self.magnet_indicator.setFrameStyle(QFrame.Shape.Box)
+        magnet_status_layout.addWidget(magnet_status_label)
+        magnet_status_layout.addWidget(self.magnet_indicator)
+        magnet_status_layout.addStretch()
+        magnet_layout.addLayout(magnet_status_layout)
+
+        self.magnet_status_btn = QPushButton()
         self.magnet_status_btn.setFont(QFont("Arial", 10))
         self.magnet_status_btn.setMinimumHeight(self.BUTTON_HEIGHT)
         self.magnet_status_btn.setMinimumWidth(self.BUTTON_MIN_WIDTH)
@@ -472,59 +493,63 @@ class EthernetRelayGUI(QMainWindow):
         self.update_toggle_button_style()
         
     def update_magnet_status_button(self, is_on=None):
-        """Update the magnet status button display and style"""
-        # Only update if status has changed
-        if is_on is not None and is_on == self.magnet_status:
-            return
-            
+        """Show a magnet state just read (*is_on*), or, with no argument, that
+        none has been read yet.  The button says what a click does; the state
+        is in the label above it."""
         if is_on is not None:
+            changed = is_on != self.magnet_status
             self.magnet_status = is_on
-            
-        if self.magnet_status:
-            # Magnet is ON - show gray
-            self.magnet_status_btn.setText("ON")
-            self.magnet_status_btn.setStyleSheet("""
-                QPushButton {
-                    background-color: #757575;
-                    color: white;
-                    border: none;
-                    padding: 4px 8px;
-                    border-radius: 5px;
-                }
-                QPushButton:hover {
-                    background-color: #616161;
-                }
-                QPushButton:pressed {
-                    background-color: #424242;
-                }
-                QPushButton:disabled {
-                    background-color: #cccccc;
-                    color: #666666;
-                }
-            """)
+            if changed:
+                self.magnets_inhibited_changed.emit(not is_on)
+
+        if self.magnet_status is None:
+            text, tip = "Magnets …", "Waiting for the first reading from the relay."
+            state, state_color = "UNKNOWN", None
+            colors = ("#757575", "#616161", "#424242")
+        elif self.magnet_status:
+            text, tip = "Kill Magnets…", "Turns off magnet power. Asks first."
+            state, state_color = "ENABLED", "#4CAF50"
+            colors = ("#757575", "#616161", "#424242")      # gray: the normal state
         else:
-            # Magnet is OFF - show muted red with "INH - Reset?" text
-            self.magnet_status_btn.setText("INH - Reset?")
-            self.magnet_status_btn.setStyleSheet("""
-                QPushButton {
-                    background-color: #c62828;
-                    color: white;
-                    border: none;
-                    padding: 4px 8px;
-                    border-radius: 5px;
-                }
-                QPushButton:hover {
-                    background-color: #b71c1c;
-                }
-                QPushButton:pressed {
-                    background-color: #8e0000;
-                }
-                QPushButton:disabled {
-                    background-color: #cccccc;
-                    color: #666666;
-                }
-            """)
-        
+            text, tip = "Enable Magnets…", "Allows magnet power again. Asks first."
+            state, state_color = "INHIBITED", "#f44336"
+            colors = ("#598759", "#609660", "#335233")
+
+        self.magnet_status_btn.setText(text)
+        self.magnet_status_btn.setToolTip(tip)
+        self.magnet_status_btn.setEnabled(self.magnet_status is not None
+                                          and not self.operation_in_progress)
+        set_style_if_changed(self.magnet_status_btn, """
+            QPushButton {
+                background-color: %s;
+                color: white;
+                border: none;
+                padding: 4px 8px;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: %s;
+            }
+            QPushButton:pressed {
+                background-color: %s;
+            }
+            QPushButton:disabled {
+                background-color: #cccccc;
+                color: #666666;
+            }
+        """ % colors)
+        self._show_magnet_state(state, state_color)
+
+    def _show_magnet_state(self, text, color=None):
+        self.magnet_indicator.setText(text)
+        if color is None:
+            style = "padding: 3px 5px; border: 2px solid gray; border-radius: 5px;"
+        else:
+            style = ("QLabel { background-color: %s; color: white; padding: 3px 5px;"
+                     " border: 2px solid %s; border-radius: 5px; font-weight: bold; }"
+                     % (color, color))
+        set_style_if_changed(self.magnet_indicator, style)
+
     def _start_worker(self, operation, on_finished, on_error, settings=None,
                       probe_kwargs=None):
         """Start a RelayWorker and keep it referenced until its thread ends."""
@@ -598,7 +623,10 @@ class EthernetRelayGUI(QMainWindow):
             return
         self._show_error_indicator()
         if not self._status_error_logged:
-            logger.error("Relay status read failed: %s", error_message)
+            # Nothing read yet: at dashboard startup the interlock server is
+            # still coming up.
+            level = logging.INFO if self.magnet_status is None else logging.ERROR
+            logger.log(level, "Relay status read failed: %s", error_message)
             self._status_error_logged = True
         else:
             logger.debug("Relay status read failed again: %s", error_message)
@@ -617,15 +645,28 @@ class EthernetRelayGUI(QMainWindow):
         self._start_operation(operation, self.on_operation_complete)
 
     def toggle_magnet(self):
-        """Toggle the magnet inhibit on or off based on current status"""
-        self.operation_in_progress = True
-        self.set_buttons_enabled(False)
-
-        # Determine operation based on current status
+        """Kill or enable the magnets, after asking"""
+        if self.magnet_status is None:
+            return
+        # What the button said when it was clicked: a status read can change
+        # magnet_status while the question is up.
         if self.magnet_status:
             operation = 'magnet_off'
+            title = "Kill magnets?"
+            question = "Immediately kill magnet power?"
         else:
             operation = 'magnet_on'
+            title = "Enable magnets?"
+            question = ("Re-enable magnet power?\n"
+                        "Make sure PLC is OK and cooling is verified before proceeding.")
+        reply = QMessageBox.question(
+            self, title, question,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        self.operation_in_progress = True
+        self.set_buttons_enabled(False)
 
         self._start_operation(operation, self.on_operation_complete)
         
@@ -771,17 +812,26 @@ class EthernetRelayGUI(QMainWindow):
                 font-weight: bold;
             }
         """)
+        self._show_magnet_state("ERROR", "#9C27B0")
 
     def set_buttons_enabled(self, enabled):
         """Enable or disable all buttons"""
         self.toggle_btn.setEnabled(enabled)
-        self.magnet_status_btn.setEnabled(enabled)
+        self.magnet_status_btn.setEnabled(enabled and self.magnet_status is not None)
         self.artiq_restart_btn.setEnabled(enabled)
         self.artiq_main_restart_btn.setEnabled(enabled)
         self.artiq_satellites_restart_btn.setEnabled(enabled)
         self.artiq_settings_btn.setEnabled(enabled)
         self.refresh_btn.setEnabled(enabled)
         
+    def stop(self):
+        """End the polling and wait briefly for the worker threads (the
+        dashboard is closing).  An operation under way is never cut off."""
+        self.status_timer.stop()
+        t_end = time.monotonic() + self.STOP_WAIT_MS / 1000
+        for worker in list(self._workers):
+            worker.wait(max(0, int((t_end - time.monotonic()) * 1000)))
+
     def closeEvent(self, event):
         """Handle window close event"""
         # Stop the timer

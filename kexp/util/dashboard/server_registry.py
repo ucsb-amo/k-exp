@@ -254,6 +254,8 @@ SERVER_SPECS: list[ServerSpec] = [
         label="Interlock",
         icon="🔒",
         body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel", "InterlockPanel"),
+        # built at startup, also behind another tab: its tab flashes red while tripped
+        realize_eagerly=True,
         server_cmd=[_PY, "-m", "kexp.util.guis.interlock.interlock_server"],
         cwd=_REPO,
         server_id="interlock",
