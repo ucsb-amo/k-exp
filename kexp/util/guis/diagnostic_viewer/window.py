@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
 )
 
 from waxx.util.dashboard import theme
+from waxx.util.dashboard.whats_this import set_help
 
 from .fetch import AuxFetcher, discover_endpoint
 from .frames import FRAME_KEYS, FRAMES, SPEC, STATS, FrameHistory, configured_keys, \
@@ -232,12 +233,20 @@ class DiagnosticViewer(QWidget):
         bar.addWidget(self.ref_label)
         bar.addWidget(QLabel("window"))
         self.window_spin = QSpinBox()
+        set_help(self.window_spin,
+            "How many of the latest shots are averaged when you make a new reference.",
+            title="window")
         self.window_spin.setRange(2, 1000)
         self.window_spin.setValue(20)
         self.window_spin.setSuffix(" shots")
         self.window_spin.setToolTip("Set takes the mean of each frame's last N shots")
         bar.addWidget(self.window_spin)
         self.ref_button = QToolButton()
+        set_help(self.ref_button,
+            "A reference is a record of how bright each picture was on a good day. \"Set from "
+            "the last N shots\" makes a new one from now, after asking. \"Load…\" picks an "
+            "older one. \"Clear\" stops comparing.",
+            title="Reference ▾")
         self.ref_button.setText("Reference ▾")
         self.ref_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.ref_button)
@@ -249,6 +258,11 @@ class DiagnosticViewer(QWidget):
         root.addLayout(bar)
 
         images = QWidget()
+        set_help(images,
+            "Each picture is the newest one from one camera, with its brightness and camera "
+            "settings. If a reference is loaded, it also says how much brighter or dimmer it "
+            "is than on the reference day.",
+            title="Frame pictures")
         il = QHBoxLayout(images)
         il.setContentsMargins(0, 0, 0, 0)
         self.images = {}
@@ -280,6 +294,11 @@ class DiagnosticViewer(QWidget):
             self.stat_combos[spec.key] = combo
             self.table.setCellWidget(r, self.STAT_COL, combo)
         self.values_section = Section("Diagnostic values", self.table, expanded=False)
+        set_help(self.values_section,
+            "A table of each picture's brightness: the latest shot, the average of this run, "
+            "and the reference. In each row, \"total\" adds up the whole picture and \"mean\" "
+            "is the average per pixel.",
+            title="Diagnostic values")
         root.addWidget(self.values_section, 0)
 
         trend = QWidget()
@@ -314,6 +333,11 @@ class DiagnosticViewer(QWidget):
             self.trend.addItem(ln)
         tl.addWidget(self.trend, 1)
         self.trend_section = Section("Trend", trend, expanded=True)
+        set_help(self.trend_section,
+            "A graph of one picture's brightness, shot by shot, to notice drifts. The dashed "
+            "line is the reference. Hollow points were taken with different camera settings, "
+            "so do not compare them with it.",
+            title="Trend")
         root.addWidget(self.trend_section, 2)
         self.trend_section.toggled.connect(
             lambda on: root.setStretchFactor(self.trend_section, 2 if on else 0))

@@ -36,6 +36,10 @@ AWG_CONNECTION = Connection(
             "connected again and traps are applied.",
     open_timeout_s=T_AWG_OPEN_WAIT_IN_USE + 20.,
     timeout_hint=NETWORK_TIMEOUT_HINT,
+    help="The connection to the signal generator (AWG) that makes the optical tweezers, small "
+         "traps of focused light. It connects by itself when live control starts, with no "
+         "traps on. Clicking disconnects it, after asking, and turns the tweezers off.",
+    help_colors="Green: connected. Purple: connecting. Gray: not connected. Red: failed.",
 )
 
 MONITOR_CONNECTIONS = (AWG_CONNECTION,)

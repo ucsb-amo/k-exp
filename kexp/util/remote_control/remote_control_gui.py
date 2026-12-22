@@ -7,6 +7,7 @@ import logging
 import sys
 import threading
 
+from waxx.util.dashboard.whats_this import set_help
 from waxx.util.guis.als.als_gui_client import ALSGuiClient
 from waxx.util.guis.precilaser.precilaser_gui_client import PrecilaserGuiClient
 from waxx.util.guis.qt_upkeep import delete_later, set_style_if_changed
@@ -586,29 +587,58 @@ class RemoteControlGUI(QMainWindow):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(6)
         self._poll_dot = PollDot()
+        set_help(self._poll_dot,
+            "Says whether the last look in the lab's mailbox worked. If it says \"Poll "
+            "error\", text and email commands are not getting through.",
+            title="Poll OK",
+            colors="Gray \"Waiting…\": no check yet. Green \"Poll OK\": last check worked. Red "
+                   "\"Poll error\": last check failed.")
         top.addWidget(self._poll_dot)
 
         self._als_btn = ServerStatusButton(
             "ALS", self._controller, "als_client",
             client_factory=ALSGuiClient, poll_interval_ms=3000,
         )
+        set_help(self._als_btn,
+            "The connection to the ALS laser. Clicking connects or disconnects its cable, "
+            "without asking. The laser stays on or off as it was, but nobody can control it "
+            "while disconnected. If red, clicking looks for its server again.",
+            title="ALS",
+            colors="Green: connected. Orange: the server runs, but the laser is not connected. "
+                   "Red: the server was not found.")
         top.addWidget(self._als_btn)
 
         self._preci_btn = ServerStatusButton(
             "Precilaser", self._controller, "precilaser_client",
             client_factory=PrecilaserGuiClient, poll_interval_ms=3000,
         )
+        set_help(self._preci_btn,
+            "The connection to the Precilaser. Clicking connects or disconnects its cable, "
+            "without asking. The laser stays on or off as it was, but nobody can control it "
+            "while disconnected. If red, clicking looks for its server again.",
+            title="Precilaser",
+            colors="Green: connected. Orange: the server runs, but the laser is not connected. "
+                   "Red: the server was not found.")
         top.addWidget(self._preci_btn)
 
         top.addStretch(1)
 
         whitelist_btn = QPushButton("Edit Whitelist…")
+        set_help(whitelist_btn,
+            "The phone numbers and email addresses that are allowed to send commands. Anyone "
+            "on this list can switch lab hardware from anywhere. Changes are saved right away.",
+            title="Edit Whitelist…")
         whitelist_btn.clicked.connect(self._open_whitelist_editor)
         top.addWidget(whitelist_btn)
         main_layout.addLayout(top)
 
         # ---- All ON / All OFF in a single groupbox row ----
         cmd_group = QGroupBox("Commands")
+        set_help(cmd_group,
+            "\"All ON\" turns on the atom sources and starts turning on both lasers. \"All "
+            "OFF\" does the opposite. Both ask first. The lasers take a while; for the ALS "
+            "laser, more than half an hour.",
+            title="All ON / All OFF")
         cmd_layout = QHBoxLayout(cmd_group)
         cmd_layout.setContentsMargins(6, 4, 6, 4)
         cmd_layout.setSpacing(4)
@@ -639,6 +669,10 @@ class RemoteControlGUI(QMainWindow):
             self._log_view.setReadOnly(True)
             self._log_view.setFont(QFont("Courier New", 9))
             self._log_view.setMaximumBlockCount(2000)
+            set_help(log_group,
+                "What this panel has done and any problems it had. Use it to check whether a "
+                "text or email command was carried out.",
+                title="Log")
             log_group.addWidget(self._log_view)
             main_layout.addWidget(log_group, 1)
         except Exception:

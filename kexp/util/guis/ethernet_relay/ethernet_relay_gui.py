@@ -12,6 +12,7 @@ from kexp.control.ethernet_relay import (EthernetRelay, RelayRefused, SOURCE_REL
                                           MAGNET_INHIBIT_IDX,
                                           ARTIQ_RESTART_TIME_S,
                                           ARTIQ_SATELLITE_MAIN_RESTART_OFFSET_S)
+from waxx.util.dashboard.whats_this import set_help
 
 logger = logging.getLogger("kexp.dashboard.client.ethernet_relay")
 
@@ -270,6 +271,12 @@ class EthernetRelayGUI(QMainWindow):
         
         # Source Control Group
         source_group = QGroupBox("Source Control")
+        set_help(source_group,
+            "Turns the potassium atom sources on or off right away, without asking. The button "
+            "says what a click will do; \"Source Status\" says how they are now.",
+            title="Turn Source ON / Turn Source OFF",
+            colors="Source Status: green \"ON\", red \"OFF\", purple \"ERROR\" (could not read "
+                   "or switch), gray outline \"UNKNOWN\" (not read yet).")
         source_layout = QVBoxLayout(source_group)
         
         # Status display
@@ -304,6 +311,13 @@ class EthernetRelayGUI(QMainWindow):
         
         # Magnet Inhibit Control Group
         magnet_group = QGroupBox("Magnet Enable Status")
+        set_help(magnet_group,
+            "\"ON\" means the magnets have power, and clicking it cuts that power right away. "
+            "\"INH - Reset?\" means the power is off, and clicking asks the interlock to turn "
+            "it on. Neither asks you first.",
+            title="Magnet Enable Status",
+            colors="Gray \"ON\": power is on. Red \"INH - Reset?\": power is off, or not read "
+                   "yet.")
         magnet_layout = QVBoxLayout(magnet_group)
         
         # Combined status display and control button
@@ -318,8 +332,17 @@ class EthernetRelayGUI(QMainWindow):
         
         # ARTIQ Control Group
         artiq_group = QGroupBox("ARTIQ Control")
+        set_help(artiq_group,
+            "Turns ARTIQ, the electronics that run the experiment, off and on again. Use it "
+            "when they stop responding. \"Restart ARTIQ\" does every crate; \"Main\" and "
+            "\"Satellites\" do part. It asks first. A run in progress is lost.",
+            title="Restart ARTIQ, Satellites, Main")
         artiq_layout = QVBoxLayout(artiq_group)
         self.artiq_settings_btn = QPushButton("⚙")
+        set_help(self.artiq_settings_btn,
+            "Sets how long the restart buttons leave the power off, and how long they wait "
+            "between the crates. Nothing happens until you press a restart button.",
+            title="⚙")
         self.artiq_settings_btn.setFont(QFont("Segoe UI Emoji", 10))
         self.artiq_settings_btn.setFixedSize(self.SETTINGS_BUTTON_SIZE, self.SETTINGS_BUTTON_SIZE)
         self.artiq_settings_btn.setToolTip("Configure ARTIQ restart timing")
@@ -375,6 +398,10 @@ class EthernetRelayGUI(QMainWindow):
         
         # Refresh button
         self.refresh_btn = QPushButton("Refresh Status")
+        set_help(self.refresh_btn,
+            "Reads the states of the sources and magnets again now. It switches nothing. The "
+            "panel also does this by itself every few seconds.",
+            title="Refresh Status")
         self.refresh_btn.setFont(QFont("Arial", 9))
         self.refresh_btn.setMinimumHeight(self.BUTTON_HEIGHT)
         self.refresh_btn.setMinimumWidth(self.BUTTON_MIN_WIDTH)

@@ -73,6 +73,13 @@ SERVER_SPECS: list[ServerSpec] = [
         id="als",
         label="ALS Laser",
         icon="🔫",  # matches the standalone als_control_gui window icon
+        help="Controls the ALS laser, which makes the light for the optical tweezers (small "
+             "traps of focused light). Use it to turn the laser on or off and to watch its "
+             "power. The buttons change the real laser.",
+        server_help="The program that talks to the laser. \"Server\" starts or stops that "
+                    "program, and the COM button connects or disconnects the cable. The laser "
+                    "stays as it is either way. Stopping during \"Startup\" or \"Shutdown\" "
+                    "leaves the job half done.",
         body_factory=_lazy_panel("kexp.util.guis.lasers.als.als_panel", "AlsPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.lasers.als.als_server"],
         cwd=_REPO,
@@ -87,6 +94,13 @@ SERVER_SPECS: list[ServerSpec] = [
         id="precilaser",
         label="Precilaser",
         icon="💀",  # matches the standalone precilaser_control_gui window icon
+        help="Controls the Precilaser, which makes the light sheet, a thin flat sheet of light "
+             "that holds the atoms. Use it to turn the laser on or off gently and to check its "
+             "health. The buttons change the real laser.",
+        server_help="The program that talks to the laser. \"Server\" starts or stops that "
+                    "program, and the COM button connects or disconnects the cable. The laser "
+                    "stays as it is either way. Stopping during a ramp leaves the current "
+                    "partway.",
         body_factory=_lazy_panel("kexp.util.guis.lasers.precilaser.precilaser_panel", "PrecilaserPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.lasers.precilaser.precilaser_server"],
         cwd=_REPO,
@@ -101,6 +115,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="monitor",
         label="Monitor",
         icon="👁",
+        help="Shows whether the machine is free, and the queue of experiments waiting, running "
+             "and finished. Use it to follow and manage runs. The whole lab shares this queue, "
+             "so your changes affect everyone.",
         # Headless server; its panel (kexp MonitorPanel = waxx
         # MonitorServerPanel) talks to it over the network: the run queue,
         # the monitor state and the monitor experiment's status button.  The
@@ -121,6 +138,8 @@ SERVER_SPECS: list[ServerSpec] = [
         id="magnetometer",
         label="HMR Magnetometer",
         icon="🧲",
+        help="Shows the magnetic field at a sensor in the lab, in gauss: along three directions "
+             "(Bx, By, Bz) and in total (|B|). Use it to see whether the field has changed.",
         body_factory=_lazy_panel("kexp.util.guis.magnetic_field_monitor.magnetometer_panel", "MagnetometerPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.magnetic_field_monitor.magnetometer_hmr_server"],
         cwd=_REPO,
@@ -137,6 +156,12 @@ SERVER_SPECS: list[ServerSpec] = [
         id="bristol",
         label="Bristol Wavemeter",
         icon="〰",
+        help="The wavemeter measures the frequency of a laser very precisely; here it reads the "
+             "Raman laser. Use it to see how far the laser is from a reference frequency. Runs "
+             "also record its reading.",
+        server_help="The program that reads the wavemeter for the whole lab and keeps a "
+                    "record. \"Server\" starts or stops it. While it is stopped, runs record 0 "
+                    "for the laser's offset, not the real value.",
         body_factory=_lazy_panel("kexp.util.guis.wavemeter_monitor.bristol.bristol_panel", "BristolServerPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.wavemeter_monitor.bristol.bristol_server"],
         cwd=_REPO,
@@ -150,6 +175,10 @@ SERVER_SPECS: list[ServerSpec] = [
         id="basler",
         label="Basler server · Camera Viewer",
         icon="📷",
+        help="Live pictures from the lab's cameras. Use it to check beams and atoms, or to set a "
+             "camera up. The settings change the real camera, so everyone watching it sees the "
+             "change. This panel's server also shares the Basler cameras plugged into this "
+             "computer.",
         body_factory=_lazy_panel("kexp.util.guis.basler.basler_panel", "BaslerServerPanel"),
         # The embedded BaslerCamerasMainWindow is a ZMQ *client* that
         # discovers and connects to the headless server we spawn here.
@@ -165,6 +194,12 @@ SERVER_SPECS: list[ServerSpec] = [
         id="pco",
         label="PCO camera server",
         icon="📷",
+        help="The program that shares the PCO camera, a sensitive scientific camera, with the "
+             "Camera Viewer. It has no panel; start or stop it from the \"Servers\" menu. While "
+             "it is stopped, nobody can see that camera in the viewer.",
+        help_colors="Green: running. Yellow: starting or stopping. Red: crashed. Gray: stopped. "
+                    "In the \"Servers\" menu: white stopped, orange started on another computer "
+                    "or by hand.",
         # The beacon PCO server (pco.edge on Camera Link; camera_server:<host>:pco).
         # Headless and panel-less: its cameras show in the Camera Viewer like
         # any other camera server's.  Autostarts on sheck (192.168.1.114),
@@ -179,6 +214,12 @@ SERVER_SPECS: list[ServerSpec] = [
         id="andor",
         label="Andor camera server",
         icon="📷",
+        help="The program that shares the Andor, a camera sensitive enough for very faint light, "
+             "with the Camera Viewer and liveOD. It has no panel; use the \"Servers\" menu. "
+             "Stopping it turns the camera off and closes its shutter.",
+        help_colors="Green: running. Yellow: starting or stopping. Red: crashed. Gray: stopped. "
+                    "In the \"Servers\" menu: white stopped, orange started on another computer "
+                    "or by hand.",
         # The beacon Andor server with kexp's camera table
         # (camera_server:<host>:andor, camera andor_emccd:<cameras.andor serial>).
         # Headless and panel-less: the Andor shows in the Camera Viewer.  It holds
@@ -196,6 +237,12 @@ SERVER_SPECS: list[ServerSpec] = [
         id="raman_fp_lock",
         label="Raman FP lock",
         icon="🔐",
+        help="Keeps the Raman laser's frequency from drifting. A scanning optical cavity shows "
+             "light as two peaks, and the lock keeps the spacing between them the same. Changing "
+             "things here can move the real laser's frequency.",
+        server_help="The program that talks to the lock's electronics. \"Server\" starts or "
+                    "stops it, and the COM button connects or disconnects the cable. The lock "
+                    "itself runs in the electronics, so it carries on either way.",
         # Owns the lock Quarto's COM port: a terminal cannot open it while
         # this runs (the panel has a console).  In kong's autostart (user 2026-10-31);
         # to use a terminal, COM-disconnect it from the panel first.
@@ -218,6 +265,12 @@ SERVER_SPECS: list[ServerSpec] = [
         id="raman_intensity",
         label="Raman intensity",
         icon="🔆",
+        help="Keeps the power of the two Raman laser beams steady. For each beam it measures the "
+             "light, compares it with a target, and corrects the power. Changes here affect the "
+             "real beams.",
+        server_help="The program that talks to the electronics that steady the beams. "
+                    "\"Server\" starts or stops it, and the COM button connects or disconnects "
+                    "the cable. The electronics keep working either way.",
         # Owns the intensity-PID Quarto's COM port (a terminal cannot open it
         # while this runs).  Re-applies the gains last set through it when
         # the board comes up with others (reset / reflash), with a warning.
@@ -240,6 +293,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="keysight",
         label="Keysight Supplies",
         icon="🍌",
+        help="Shows the current from the two big power supplies for the magnet coils: \"500 A\" "
+             "feeds the outer coil and \"170 A\" the inner one. Use it to watch the currents and "
+             "to get a supply going again after a fault.",
         body_factory=_lazy_panel("kexp.util.guis.keysight_monitor.keysight_panel", "KeysightServerPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.keysight_monitor.keysight_server_headless"],
         cwd=_REPO,
@@ -253,6 +309,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="interlock",
         label="Interlock",
         icon="🔒",
+        help="Watches the temperature and water flow of the magnet coils, and cuts the magnets' "
+             "power if something is wrong. It is a backup: a separate box of electronics, the "
+             "PLC, is the main protection.",
         body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel", "InterlockPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.interlock.interlock_server"],
         cwd=_REPO,
@@ -273,6 +332,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="zabbix_coil",
         label="Coil temp → Zabbix",
         icon="🌡",
+        help="Copies the magnet coils' temperature to Zabbix, the lab's website for long-term "
+             "records, about once a minute. It has no panel. If it stops, only the website "
+             "misses out; the interlock still protects the coils.",
         # Headless and panel-less: pushes the interlock log's coil temperature
         # to Zabbix once a minute.  Listed in Running Servers and the Servers
         # menu.  One instance for the lab: it beacons "zabbix_coil", so a
@@ -289,6 +351,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="zabbix_magnetometer",
         label="Magnetometer → Zabbix",
         icon="🧲",
+        help="Copies the magnetic field readings to Zabbix, the lab's website for long-term "
+             "records, about once a second. It has no panel. If it stops, only the website "
+             "misses out.",
         # Headless and panel-less, like zabbix_coil: pushes the magnetometer
         # field log (Bx, By, Bz, Btot) to Zabbix every second.
         body_factory=None,
@@ -303,6 +368,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="pdxc",
         label="PDXC Picomotor",
         icon="⚙",
+        help="A motor moves a beamsplitter (a half-mirror) to choose which detector gets the "
+             "light. \"in\" sends it to the APD, a fast light detector; \"out\" lets it reach "
+             "the Andor camera. The panel remembers the last move but cannot check it.",
         body_factory=_lazy_panel("waxx.util.guis.pdxc.pdxc_client_gui", "PDXCClientWidget"),
         server_cmd=[_PY, "-m", "kexp.control.serial.server.pdxc_server"],
         cwd=_REPO,
@@ -318,6 +386,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="tpi",
         label="TPI Signal Generators",
         icon="📻",
+        help="Controls the TPI signal generators, small boxes that make radio-frequency (RF) "
+             "signals. Some of them drive devices that act on the Rydberg laser beams. Changes "
+             "here change the real signal.",
         # The embedded TpiDevicesMainWindow is a ZMQ client that discovers and
         # connects to the headless server we spawn here (like Basler).
         body_factory=_lazy_panel("waxx.util.guis.tpi.tpi_panel", "TpiServerPanel"),
@@ -335,6 +406,9 @@ SERVER_SPECS: list[ServerSpec] = [
         id="powermeter",
         label="Power Meters",
         icon="💡",
+        help="Shows the laser power measured by the lab's power meters. Use it while aligning a "
+             "beam, for example. Each meter is shared, so changing its settings changes what "
+             "everyone reads.",
         # The embedded PowerMeterViewerMainWindow is a ZMQ client of every
         # powermeter_server:* on the network; the server spawned here owns the
         # Thorlabs PM100 consoles plugged into this PC (VISA exclusive lock --

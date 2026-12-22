@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
 )
 
 from waxx.util.dashboard.embed_helpers import WidgetPanelBase, auto_cleanup_timers
+from waxx.util.dashboard.whats_this import set_help
 from waxx.util.dashboard.widgets import CollapsibleGroupBox
 from waxx.util.guis.qt_upkeep import set_style_if_changed
 from kexp.util.guis.interlock import interlock_safe_mode as _sm
@@ -92,10 +93,25 @@ class _InterlockBodyBase(WidgetPanelBase):
         # has its own line beside the Magnets button, not above it: the button
         # must not move when the state changes.
         self._status_btn = QPushButton("Connecting…", self)
+        set_help(self._status_btn,
+            "Says whether the magnets are being watched safely. It trips, cutting the magnets' "
+            "power, if the PLC (the protection box) reports a problem, or if its readings stop "
+            "or stay frozen. The reason is written underneath.",
+            title="Interlock OK",
+            colors="Green \"Interlock OK\". Yellow \"Warmup\": waiting for the first readings. "
+                   "Red \"INTERLOCK TRIPPED\", or \"OPTA READ RAILED\" when a reading is "
+                   "frozen. Dark red \"SAFE MODE\": the server refuses to work. Orange \"RELAY "
+                   "NOT ANSWERING\": the magnets cannot be switched from here. Gray "
+                   "\"Unknown\": no information.")
         self._status_btn.setEnabled(False)
         self._status_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         outer.addWidget(self._status_btn)
         self._reason_lbl = QLabel("", self)
+        set_help(self._reason_lbl,
+            "The magnets stay off after a trip until a person turns them on. Fix the cause and "
+            "clear the PLC (the protection box) first. Then click the COM pill twice, to "
+            "disconnect and reconnect, and press \"Enable Magnets…\".",
+            title="After a trip")
         self._reason_lbl.setWordWrap(True)
         self._reason_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self._reason_lbl.setStyleSheet("QLabel { font-size: 13px; font-weight: 600; }")
@@ -113,6 +129,14 @@ class _InterlockBodyBase(WidgetPanelBase):
         # Server-only Magnets toggle (sits directly under the state).
         if not self._read_only:
             self._magnets_btn = QPushButton("Magnets …", self)
+            set_help(self._magnets_btn,
+                "Turns the magnets' power off (\"Kill Magnets\") or on (\"Enable Magnets…\"). "
+                "Both ask first. Turning on works only when the panel says \"Interlock OK\". "
+                "Check the cooling water first.",
+                title="Magnets",
+                colors="Pale red \"Kill Magnets\": power is on. Green \"Enable Magnets…\": "
+                       "power is off. Red \"Enable Magnets…\": the PLC is keeping the power "
+                       "off. Gray \"Magnets …\": unknown.")
             self._magnets_btn.setEnabled(False)
             self._magnets_btn.setMinimumWidth(0)
             self._magnets_btn.setSizePolicy(
@@ -130,6 +154,12 @@ class _InterlockBodyBase(WidgetPanelBase):
         self._temp_lbl = QLabel("Temp: --", self)
         self._flow_lbl = QLabel("Flow: --", self)
         self._age_lbl = QLabel("Age: --", self)
+        for part in (self._temp_lbl, self._flow_lbl, self._age_lbl):
+            set_help(part,
+                "\"Temp\" is the coil temperature. \"Flow\" is four water flow sensors, F1 to "
+                "F4, given in volts. \"Age\" is how old the readings are; it should stay "
+                "small, and the interlock trips if it grows too long.",
+                title="Temp, Flow, Age")
         for w in (self._temp_lbl, self._flow_lbl, self._age_lbl):
             w.setStyleSheet("QLabel { font-family: Consolas, monospace; font-size: 11px; }")
             w.setMinimumWidth(0)
@@ -149,6 +179,11 @@ class _InterlockBodyBase(WidgetPanelBase):
 
         # Plot (lazy import to avoid blocking the panel).
         self._plot_group = CollapsibleGroupBox("Temperature / Flow", expanded=True)
+        set_help(self._plot_group,
+            "A graph of the coil temperature (left axis) and the four water flow sensors "
+            "(right axis) over the last minutes. Use it to notice a slow change. Click the "
+            "title to hide it.",
+            title="Temperature / Flow")
         right_col = QVBoxLayout()
         right_col.setSpacing(4)
         right_col.addWidget(self._reason_lbl)

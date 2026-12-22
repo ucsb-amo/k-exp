@@ -136,7 +136,9 @@ def _filter_specs(specs: list[ServerSpec], include: str, exclude: str) -> list[S
 
 
 def placement_for(spec: PanelSpec, panel, layout: dict, *, realize_eagerly: bool = False) -> PanelPlacement:
-    """Merge the spec's fallback placement with the layout table entry."""
+    """Merge the spec's fallback placement with the layout table entry (and
+    hand the panel its help text)."""
+    panel.set_help(spec.help, spec.help_colors, server=getattr(spec, "server_help", ""))
     o = layout.get(spec.id, {})
     return PanelPlacement(
         panel=panel,
@@ -323,16 +325,18 @@ def main(argv: list[str] | None = None) -> int:
     entries = [(sid, labels.get(sid, sid), supervisors[sid]) for sid in supervisors]
     overview_panel = ClientPanel(
         "_running_servers", "Running Servers",
-        body_factory=lambda _e=entries: RunningServersPanel(_e, confirm=confirm_server_action),
+        body_factory=lambda _e=entries: RunningServersPanel(
+            _e, confirm=confirm_server_action, server_help={s.id: s.help for s in specs}),
         icon="🚦",
     )
-    overview_spec = PanelSpec(id="_running_servers", label="Running Servers", default_dock_area="right")
+    overview_spec = PanelSpec(id="_running_servers", label="Running Servers", default_dock_area="right",
+                              help=RunningServersPanel.HELP)
     placements.append(placement_for(overview_spec, overview_panel, layout, realize_eagerly=True))
 
     log_panel = LogPanel(sources=sorted(supervisors))
     log_panel.attach_root_logging(logging.WARNING)
     log_dock = ClientPanel("_log", "Log", body_factory=lambda _lp=log_panel: _lp, icon="📜")
-    log_spec = PanelSpec(id="_log", label="Log", default_dock_area="bottom")
+    log_spec = PanelSpec(id="_log", label="Log", default_dock_area="bottom", help=LogPanel.HELP)
     placements.append(placement_for(log_spec, log_dock, layout, realize_eagerly=True))
 
     win = DashboardMainWindow(

@@ -62,7 +62,10 @@ def tool_windows():
     return [
         ToolWindow("Diagnostics", [sys.executable, "-m", "kexp.util.guis.diagnostic_viewer"],
                    "Diagnostic viewer: the MOT / GM / 2D-MOT fluorescence and beam frames of "
-                   "each shot against a saved reference (its own window)"),
+                   "each shot against a saved reference (its own window)",
+                   help="Opens the Diagnostic Viewer, which shows the extra pictures taken in "
+                        "each shot, such as the laser beams, and compares their brightness "
+                        "with a good day."),
     ]
 
 

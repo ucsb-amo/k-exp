@@ -77,6 +77,7 @@ def _filter_specs(specs: list[ClientSpec], include: str, exclude: str) -> list[C
 
 
 def _placement_for(spec: PanelSpec, panel, layout: dict, *, realize_eagerly: bool = False) -> PanelPlacement:
+    panel.set_help(spec.help, spec.help_colors)
     o = layout.get(spec.id, {})
     return PanelPlacement(
         panel=panel,
@@ -127,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     log_panel = LogPanel(sources=[])
     log_panel.attach_root_logging(logging.WARNING)
     log_dock = ClientPanel("_log", "Log", body_factory=lambda _lp=log_panel: _lp, icon="📜")
-    placements.append(_placement_for(PanelSpec(id="_log", label="Log", default_dock_area="bottom"),
+    placements.append(_placement_for(PanelSpec(id="_log", label="Log", default_dock_area="bottom",
+                                               help=LogPanel.HELP),
                                      log_dock, layout, realize_eagerly=True))
 
     win = DashboardMainWindow(
