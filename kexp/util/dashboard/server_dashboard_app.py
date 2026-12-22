@@ -251,6 +251,9 @@ def main(argv: list[str] | None = None) -> int:
             requires_data_dir=spec.requires_data_dir,
             beacon_id=spec.server_id,
             label=spec.label,
+            record_dir=str(logging_setup.server_record_dir()),
+            stop_event=spec.stop_event,
+            log_path=str(logging_setup.local_server_log_path(spec.id)),
         )
         sup.log_line.connect(server_child_logger(spec.id).info)
         supervisors[spec.id] = sup
