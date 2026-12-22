@@ -19,6 +19,7 @@ should autostart on kong, add its id to ``dashboard_hosts.py``).
 
 from __future__ import annotations
 
+import socket
 import sys
 from pathlib import Path
 from typing import Optional
@@ -36,6 +37,7 @@ from kexp.config.ip import (
 
 
 _PY = sys.executable
+_HOST = socket.gethostname()  # as the beacon servers put it in their ids
 _REPO = str(Path(__file__).resolve().parents[3])  # k-exp/kexp/util/dashboard -> repo root
 
 
@@ -153,7 +155,9 @@ SERVER_SPECS: list[ServerSpec] = [
         # discovers and connects to the headless server we spawn here.
         server_cmd=[_PY, "-m", "beacon.basler.server_headless"],
         cwd=_REPO,
-        graceful_stop_timeout_s=3.0,
+        server_id=f"basler_server:{_HOST}",
+        stop_event=True,
+        graceful_stop_timeout_s=5.0,
         warm_imports=["pyqtgraph", "numpy", "beacon.basler.cameras_gui"],
         default_dock_area="right",
     ),
@@ -319,6 +323,9 @@ SERVER_SPECS: list[ServerSpec] = [
         body_factory=_lazy_panel("waxx.util.guis.tpi.tpi_panel", "TpiServerPanel"),
         server_cmd=[_PY, "-m", "beacon.tpi.server"],
         cwd=_REPO,
+        server_id=f"tpi_server:{_HOST}",
+        stop_event=True,
+        graceful_stop_timeout_s=6.0,
         warm_imports=["waxx.util.guis.tpi.tpi_panel"],
         default_dock_area="right",
         default_placement="tab",
@@ -338,6 +345,9 @@ SERVER_SPECS: list[ServerSpec] = [
                                  "PowerMeterServerPanel"),
         server_cmd=[_PY, "-m", "beacon.powermeter.server"],
         cwd=_REPO,
+        server_id=f"powermeter_server:{_HOST}",
+        stop_event=True,
+        graceful_stop_timeout_s=6.0,
         warm_imports=["pyqtgraph", "waxx.util.guis.powermeter.powermeter_panel"],
         default_dock_area="right",
         default_placement="tab",
