@@ -54,7 +54,7 @@ def test_high_and_low_field_shots_in_one_run():
         out += pairing.add_analysis(idx, analysed(), calibrated=True)
         out += pairing.add_conditions(idx, conditions)
     assert [d['atom_cross_section_source'] for d in out] == [policy.TAG_HF, policy.TAG_LF, policy.TAG_HF]
-    assert out[0]['atom_number'] / out[1]['atom_number'] == pytest.approx(2 * math.pi / 3, rel=1e-4)
+    assert out[0]['atom_number'] / out[1]['atom_number'] == pytest.approx(2 * math.pi / 3 / policy.HF_VOIGT_FACTOR, rel=1e-4)  # lambda^2 / (Voigt-halved 3 lambda^2/2pi)
 
 
 def test_a_shot_never_reported_is_emitted_with_the_fallback():
