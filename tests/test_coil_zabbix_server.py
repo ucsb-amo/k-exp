@@ -103,8 +103,9 @@ def test_dispatch(tmp_path):
     assert stopped == [True]
 
 
-def test_registered_and_autostarted_everywhere():
+def test_registered_and_autostarted_on_kong_only():
     spec = get_spec("zabbix_coil")
     assert spec is not None and spec.hidden_panel and spec.server_id == SERVER_ID
     assert spec.server_cmd[-1] == "kexp.util.guis.zabbix.coil_zabbix_server"
-    assert "zabbix_coil" in dashboard_hosts.HOST_AUTOSTART_SERVERS["*"]
+    assert [ip for ip, ids in dashboard_hosts.HOST_AUTOSTART_SERVERS.items() if "zabbix_coil" in ids] \
+        == [dashboard_hosts.KONG]

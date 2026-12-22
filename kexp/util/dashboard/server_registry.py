@@ -254,6 +254,9 @@ SERVER_SPECS: list[ServerSpec] = [
         label="Interlock",
         icon="🔒",
         body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel", "InterlockPanel"),
+        # view only: the magnets are enabled and killed at kong
+        away_body_factory=_lazy_panel("kexp.util.guis.interlock.interlock_panel",
+                                      "InterlockClientPanel"),
         server_cmd=[_PY, "-m", "kexp.util.guis.interlock.interlock_server"],
         cwd=_REPO,
         server_id="interlock",
@@ -275,8 +278,7 @@ SERVER_SPECS: list[ServerSpec] = [
         icon="🌡",
         # Headless and panel-less: pushes the interlock log's coil temperature
         # to Zabbix once a minute.  Listed in Running Servers and the Servers
-        # menu.  One instance for the lab: it beacons "zabbix_coil", so a
-        # second dashboard shows it EXTERNAL instead of starting another.
+        # menu.  One instance for the lab, on kong (dashboard_hosts.SERVER_HOME).
         body_factory=None,
         server_cmd=[_PY, "-m", "kexp.util.guis.zabbix.coil_zabbix_server"],
         cwd=_REPO,

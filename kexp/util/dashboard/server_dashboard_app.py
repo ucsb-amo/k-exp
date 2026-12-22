@@ -16,7 +16,9 @@ What it does
    per spec, a :class:`ServerLink` for every spec with a ``client_factory``
    (header conn/COM badges + graceful shutdown), the Running Servers and
    Log panels, and the extra client panels (Device Control, Remote Control,
-   Ethernet Relay) for one-stop control on the lab PC.
+   Ethernet Relay, Diagnostic Viewer).  A server that belongs to another PC
+   (``dashboard_hosts.SERVER_HOME``) gets its panel too, but cannot be started
+   or stopped here.
 4. Shows the :class:`DashboardMainWindow` *before* starting any subprocess
    (transparency-first) and then autostarts the servers listed for this
    host in ``dashboard_hosts.HOST_AUTOSTART_SERVERS`` after a short delay
@@ -37,6 +39,7 @@ from waxx.util.dashboard.host_config import (
     hostname,
     load_autostart_set,
     load_layout_overrides,
+    load_server_home,
     resolve_host_ip,
 )
 from waxx.util.dashboard.logging_setup import (
@@ -50,12 +53,12 @@ from waxx.util.dashboard.server_supervisor import ServerSupervisor, install_cons
 from kexp.util.dashboard.server_registry import SERVER_SPECS
 from kexp.util.dashboard.client_registry import get_spec as _get_client_spec
 
-# Extra client-side panels (no subprocess) to also show in the server
-# dashboard for one-stop control on the lab PC.
+# Extra client-side panels (no subprocess) to also show in the dashboard.
 EXTRA_CLIENT_IDS_ON_SERVER_DASHBOARD: list[str] = [
     "device_control",
     "remote_control",
     "ethernet_relay",
+    "diagnostic_viewer",       # hidden until opened from the Panels menu
 ]
 
 # Extra client panels whose header also carries the LED and Start / Stop /
@@ -149,6 +152,31 @@ def placement_for(spec: PanelSpec, panel, layout: dict, *, realize_eagerly: bool
     )
 
 
+def away_beacon_id(spec: ServerSpec) -> str | None:
+    """The network id by which another PC's server is recognised.  The monitor
+    server's depends on the ARTIQ core's address, so it is not in the registry."""
+    if spec.id != "monitor":
+        return spec.server_id
+    try:
+        from waxx.util.comms_server.hardware_id import monitor_server_id  # noqa: PLC0415
+        return monitor_server_id()
+    except Exception:
+        logging.getLogger("kexp.dashboard.server_app").exception("no id for the monitor server")
+        return None
+
+
+def make_server_panel(spec: ServerSpec, home_pc: str) -> ServerPanel:
+    """The panel of *spec*; *home_pc* names the PC it belongs to if not this one.
+    There it has no COM button, and the view-only body if the spec has one."""
+    if not home_pc:
+        return ServerPanel(spec.id, spec.label, body_factory=spec.body_factory,
+                           com_label=spec.com_label, icon=spec.icon)
+    panel = ServerPanel(spec.id, spec.label,
+                        body_factory=spec.away_body_factory or spec.body_factory, icon=spec.icon)
+    panel.header().set_home_pc(home_pc)
+    return panel
+
+
 def confirm_server_action(parent, server_id: str, action: str) -> bool:
     """Ask before Stop / Restart of the monitor server; other servers go ahead."""
     from PyQt6.QtWidgets import QMessageBox  # noqa: PLC0415
@@ -213,7 +241,9 @@ def main(argv: list[str] | None = None) -> int:
     host_ip = resolve_host_ip(args.host_ip)
     log.info("Host IP resolved: %s (hostname=%s)", host_ip, hostname())
 
+    home_pcs = {s.id: load_server_home(s.id, host_ip) for s in SERVER_SPECS}
     autostart = set() if args.no_autostart else load_autostart_set(host_ip)
+    autostart = {sid for sid in autostart if not home_pcs.get(sid)}
     layout = load_layout_overrides(host_ip, kind="server")
     log.info("Autostart set: %s", sorted(autostart))
 
@@ -249,7 +279,8 @@ def main(argv: list[str] | None = None) -> int:
             snapshot_host=spec.snapshot_host,
             snapshot_port=spec.snapshot_port,
             requires_data_dir=spec.requires_data_dir,
-            beacon_id=spec.server_id,
+            beacon_id=away_beacon_id(spec) if home_pcs[spec.id] else spec.server_id,
+            home_pc=home_pcs[spec.id],
             label=spec.label,
             record_dir=str(logging_setup.server_record_dir()),
             stop_event=spec.stop_event,
@@ -270,12 +301,8 @@ def main(argv: list[str] | None = None) -> int:
             log.info("registered hidden-panel supervisor '%s'", spec.id)
             continue
 
-        panel = ServerPanel(
-            spec.id, spec.label,
-            body_factory=spec.body_factory,
-            com_label=spec.com_label,
-            icon=spec.icon,
-        )
+        home_pc = home_pcs[spec.id]
+        panel = make_server_panel(spec, home_pc)
         panels_by_id[spec.id] = panel
 
         # Specs with empty server_cmd are *in-process* panels: the embedded
@@ -292,7 +319,8 @@ def main(argv: list[str] | None = None) -> int:
         # ask first (confirm_server_action), on its own panel as on Device Control
         wire_server_controls(panel, sup, spec.id)
 
-        if spec.client_factory is not None:
+        # the link serves the COM button and a clean stop: neither exists elsewhere
+        if spec.client_factory is not None and not home_pc:
             links.append(ServerLink(spec.id, spec.client_factory, header=panel.header(), supervisor=sup))
 
         placements.append(placement_for(spec, panel, layout))
@@ -308,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
         if sup is not None:
             cpanel = ServerPanel(cspec.id, cspec.label, body_factory=cspec.body_factory,
                                  icon=cspec.icon)
+            if home_pcs[server_id]:
+                cpanel.header().set_home_pc(home_pcs[server_id])
             wire_server_controls(cpanel, sup, server_id)
         else:
             cpanel = ClientPanel(cspec.id, cspec.label, body_factory=cspec.body_factory,

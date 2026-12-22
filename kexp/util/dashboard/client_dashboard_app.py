@@ -1,12 +1,16 @@
-"""Client dashboard application entry point.
+"""The old client dashboard, retired: this command now opens the one dashboard
+(:mod:`kexp.util.dashboard.server_dashboard_app`), which on any PC runs that
+PC's own servers and shows the panels of the others'.
+
+``--old-window`` still opens the old one, described below, until its code goes.
 
 Run::
 
     python -m kexp.util.dashboard.client_dashboard_app
-        [--host-ip 192.168.1.76]
+        --old-window [--host-ip 192.168.1.76]
         [--include id1,id2] [--exclude id1,id2]
 
-The client dashboard does NOT start any subprocesses; it only embeds client
+The old client dashboard does NOT start any subprocesses; it only embeds client
 widgets that talk to remote servers (which are managed by the server
 dashboard on the lab control PC).  Panels whose body_factory fails to
 import or instantiate appear as ErrorBodyWidgets so the rest of the
@@ -57,6 +61,7 @@ except Exception:
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="kexp Client Dashboard")
+    p.add_argument("--old-window", action="store_true", help="Open the retired client dashboard")
     p.add_argument("--host-ip", default=None, help="Override the resolved lab IP (for testing)")
     p.add_argument("--include", default="", help="Comma-separated client ids to include")
     p.add_argument("--exclude", default="", help="Comma-separated client ids to exclude")
@@ -90,7 +95,11 @@ def _placement_for(spec: PanelSpec, panel, layout: dict, *, realize_eagerly: boo
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parse_args(argv if argv is not None else sys.argv[1:])
+    argv = list(argv if argv is not None else sys.argv[1:])
+    if "--old-window" not in argv:
+        from kexp.util.dashboard.server_dashboard_app import main as dashboard_main  # noqa: PLC0415
+        return dashboard_main(argv)
+    args = _parse_args(argv)
 
     log_path = configure_client_logging()
     log = logging.getLogger("kexp.dashboard.client_app")

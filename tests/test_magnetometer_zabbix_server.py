@@ -113,8 +113,9 @@ def test_dispatch_and_beacon_id(tmp_path):
     assert "k.magnetometer.btot" in json.loads(tcp.dispatch("get_snapshot"))["zabbix_key"]
 
 
-def test_registered_and_autostarted_everywhere():
+def test_registered_and_autostarted_on_kong_only():
     spec = get_spec("zabbix_magnetometer")
     assert spec is not None and spec.hidden_panel and spec.server_id == SERVER_ID
     assert spec.server_cmd[-1] == "kexp.util.guis.zabbix.magnetometer_zabbix_server"
-    assert "zabbix_magnetometer" in dashboard_hosts.HOST_AUTOSTART_SERVERS["*"]
+    assert [ip for ip, ids in dashboard_hosts.HOST_AUTOSTART_SERVERS.items() if "zabbix_magnetometer" in ids] \
+        == [dashboard_hosts.KONG]

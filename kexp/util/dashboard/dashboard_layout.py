@@ -60,6 +60,7 @@ SERVER_PLACEMENT: dict[str, dict] = {
     "powermeter":       {"placement": "tab",  "dock_area": "right", "tab_group": "diag"},
     "remote_control":   {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "ethernet_relay":   {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
+    "diagnostic_viewer": {"placement": "dock", "dock_area": "right"},
     "_running_servers": {"placement": "dock", "dock_area": "right"},
     "monitor":          {"placement": "tab",  "dock_area": "bottom", "tab_group": "bottom"},
     "device_control":   {"placement": "dock", "dock_area": "bottom"},
