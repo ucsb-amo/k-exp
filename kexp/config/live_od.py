@@ -106,6 +106,9 @@ def make_live_od_config():
         # Lab PCs may snap liveOD's cameras (a diagnostic stream's probe from a
         # run launched off kong); never during a run that holds the camera.
         camera_host_snap_from=("192.168.1.",),
+        # Viewers on other PCs get small pictures of liveOD's cameras (z and xy basler,
+        # 2D MOT, Andor), as from the Basler server; False: raw frames, as before.
+        camera_host_views=True,
         camera_constraints={"andor_emccd": andor_constraints()},
         # Kept exactly as it was: the pinned taskbar button's identity.
         tool_windows=tool_windows(),
