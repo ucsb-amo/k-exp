@@ -10,6 +10,7 @@ from waxa.config.img_types import img_types as img
 from waxx.base.expt import Expt
 from waxx.config.timeouts import INIT_KERNEL_CAMERA_CONNECTION_TIMEOUT
 from waxx.util import console
+from waxx.util.device_state import prepare_guard
 
 from kexp.base import Devices, Cooling, Image, Cameras, Control, Clients
 from kexp.base.cameras import resolve_run_config
@@ -23,6 +24,8 @@ from kexp.control.cameras.camera_stream import connect_camera_streams
 from kexp.util.artiq.async_print import aprint
 
 class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
+    # finds the lab's servers; moves and claims nothing in a warm process
+    @prepare_guard.trusted
     def __init__(self,
                  setup_camera=True,
                  save_data=True,
