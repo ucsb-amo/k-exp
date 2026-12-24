@@ -16,7 +16,7 @@ class mag_trap(EnvExperiment, Base):
         self.p.t_tof = 20.e-6
         # self.xvar('t_tof',np.linspace(10,15.,20)*1.e-3)
         # self.xvar('t_tof',np.linspace(5.,20.,10)*1.e-3)
-        self.xvar('dumy',[0]*5)
+        self.xvar('dumy',[0]*1)
 
         # self.xvar('t_pump_to_F1',np.linspace(0.05,10.,10)*1.e-6)
 
