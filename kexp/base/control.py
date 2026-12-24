@@ -162,7 +162,8 @@ class Control():
         if trust_cached_state and self.outer_coil.cached_off():
             self.outer_coil.off_from_off()
         else:
-            self.outer_coil.stop_pid()
+            # not to the servo current of an earlier shot, as off() below
+            self.outer_coil.stop_pid(min(self.outer_coil.i_pid, self.outer_coil.i_supply))
             delay(50.e-3)
             self.outer_coil.off()
         # end of the outer coil's discharge (IGBT open again), for the
