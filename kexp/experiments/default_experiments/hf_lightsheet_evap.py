@@ -62,6 +62,7 @@ class mag_trap(EnvExperiment, Base):
 
         # self.adjust('n_decay_exponential', min_val=0.3, max_val=8.)
 
+        self.p.t_magtrap = 0.71916  # hold in the trap; the 1.52 s BEC has none (2026-12-24)
         self.finish_prepare(shuffle=False)
         
     @kernel

@@ -316,8 +316,19 @@ class Image():
     @kernel
     def abs_image(self, leave_traps_on=False):
         """Takes a light image (PWA), delays, another light image (PWOA), delay,
-        then a dark image.
+        then a dark image. With the outer coil PID on, the coil goes down between
+        the pictures (abs_image_and_coil_down). For the field to stay on to the
+        last picture and after: self.p.fast_shot_end = 0 in prepare(), or
+        abs_image_field_on() for one image.
         """        
+        if self.params.fast_shot_end == 1 and self.outer_coil.pid_on and not leave_traps_on:
+            self.abs_image_and_coil_down()
+        else:
+            self.abs_image_field_on(leave_traps_on)
+
+    @kernel
+    def abs_image_field_on(self, leave_traps_on=False):
+        """abs_image() that never touches the coils."""
         # atoms image (pwa)
         self.light_image()
 
@@ -329,14 +340,14 @@ class Image():
 
     @kernel
     def abs_image_and_coil_down(self):
-        """Opt-in fast end of a shot: abs_image() with the outer coil going down between the pictures. For
+        """Fast end of a shot: abs_image() with the outer coil going down between the pictures. For
         experiments that do nothing with the atoms or the field after the atom picture. The PID hands over to the
         supply (stop_pid, 30 ms) in the first camera gap, the supply goes to 0 in 10 ms after the light picture, and
         reset_coils then skips its own ramp and the discharge. Light and dark picture are taken at a different field
         than the atom picture. Full gain with Base(mot_preload=True, read_magnetometer_per_shot=False,
-        diagnostic_images=False). Without the PID on this is abs_image()."""
+        diagnostic_images=False). Without the PID on this is abs_image_field_on()."""
         if not self.outer_coil.pid_on:
-            self.abs_image()
+            self.abs_image_field_on()
             return
         self.light_image()
         self.tweezer.off()

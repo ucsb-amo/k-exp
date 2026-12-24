@@ -3,51 +3,12 @@ from numpy import int64
 from waxx.config.expt_params import ExptParams as ExptParamsWaxx
 from kexp.config.dds_calibration import DDS_VVA_Calibration
 
-# Values the fast HF tweezer BEC uses instead of the ones in ExptParams (#105151+105153, 2026-12-24). Base._resolve_fast_bec
-# puts them in at finish_prepare(), only when fast_bec is on; a value the experiment set itself or scans stays.
-FAST_BEC_PARAMS = {
-    # 't_mot_load_total': 0.3, #105151+105153, 2026-12-24
-    't_mot_load_total': 0.35, #105242+105246, 2026-12-24  # 0.48 without
-    't_mot_load_min': 0.08,                # 0.1 without
-    # 't_lightsheet_rampup': 0.08, #105151+105153, 2026-12-24
-    't_lightsheet_rampup': 0.06, #105242+105246, 2026-12-24  # 0.04 without
-    't_hf_lightsheet_rampdown': 0.14,      # 0.46785 without
-    't_hf_tweezer_1064_rampdown': 0.25,    # 0.30 without
-    # 't_hf_tweezer_1064_rampdown2': 0.08, #105151+105153, 2026-12-24
-    't_hf_tweezer_1064_rampdown2': 0.06, #105242+105246, 2026-12-24  # 0.11471 without
-    't_hf_raman_field_settle': 10.e-3,     # 2.e-3 without; NOT from these runs (0 there): the set point is at i_hf_raman for 40 ms before the function returns
-    # 't_magtrap': 0.03, #105151+105153, 2026-12-24
-    't_magtrap': 0., #105242+105246, 2026-12-24  # 0.71916 without
-    't_magtrap_rampdown': 0.03,            # .05 without
-    'detune_d2v_c_2dmot': -2.15,           # -2.9 without
-    'detune_d2h_c_2dmot': -1.54,           # -2.29 without
-    'detune_d2v_r_2dmot': -3.1,            # -3.85 without
-    'detune_d2h_r_2dmot': -5.98,           # -6.73 without
-    't_2dmot_prephase': 2.e-3, #105242+105246, 2026-12-24  # 150.e-3 without; no push-off window, so no 2D MOT frame. Set 150.e-3 to get it (+.15 s)
-    'i_magtrap_init': 103.,                # 92.004 without
-}
-
 class ExptParams(ExptParamsWaxx):
     def __init__(self):
         super().__init__()
 
-        # HF tweezer BEC of prepare_hf_tweezers: 1 = fast sequence (#105151+105153, 2026-12-24), 0 = the one of #105056.
-        # One experiment: self.p.fast_bec = 1 (or 0) in prepare(), before finish_prepare(). Not an xvar.
-        # THE DEFAULT FOR EVERYONE, a person keeps ONE of these two lines:
-        # self.fast_bec = 0       # choice A: fast only where a file asks for it
-        self.fast_bec = -1 #105242+105246, 2026-12-24  # choice B, user OK: STANDARD OPERATION in every experiment that uses the library's prepare_hf_tweezers (Base._calls_library_bec)
-
-        # Outer coil ramp of prepare_hf_tweezers with fast_bec = 0: 0 = the 50 ms ramp (peaks 197 to 214.6 A, 105142; the
-        # limit is 210 A), 1 = the soft ramp (at most 199.3 A, 105156). The fast sequence always uses the soft one.
-        # A person decides the default:
-        self.soft_outer_ramp = 0
-
-        # fast sequence only (#105151+105153, 2026-12-24):
-        self.t_hf_sheet_hold = 0.06             # sheet-to-tweezer hand-over lasts this + t_lightsheet_rampdown3
-        self.t_hf_sheet_handover_knee = 0.084   # its first part: sheet lowered exponentially to the knee
-        self.v_pd_hf_sheet_handover_knee = 0.5  # then linearly to 0
-        self.t_hf_servo_before_evap2_end = 0.06 # coil PID on this long before evap 2 ends
-        self.t_hf_servo_walk = 0.03             # its walk to i_hf_raman; an 80 ms walk overshoots to 196.7 A (105135)
+        # Standard BEC: 1.52 s/shot (#105242+105246+105264, 2026-12-24). The 2.9 s one of 2026-12-23 (#105056) needs its own
+        # sequence code too: git tag bec-2.9s-105061. Its values are the commented lines marked "2.9 s BEC".
 
         self.t_rtio = 8.e-9
 
@@ -68,6 +29,9 @@ class ExptParams(ExptParamsWaxx):
         self.t_imaging_pulse = 10.e-6
         self.t_imaging_pulse_apd_abs = 5.e-6
         self.t_tof_apd_abs = 250.e-6 # affects APD absorption calibration
+        # abs_image() with the outer coil PID on: 1 = the coil goes down between the pictures (shot 1.285 s instead of
+        # 1.520 s, atoms -0.2 +/- 0.6 %, #105317+105318, 2026-12-24), 0 = after the last one, as before
+        self.fast_shot_end = 1
 
         # img beam settings
         self.frequency_detuned_imaging = 24.e6
@@ -157,7 +121,8 @@ class ExptParams(ExptParamsWaxx):
         # the 2D-MOT-only window (push off) at the start of mot(). Where each
         # frame sits is on its DiagnosticImage in kexp.config.camera_id
         # (the t_diag_* params until 2026-10-19).
-        self.t_2dmot_prephase = 150.e-3
+        # self.t_2dmot_prephase = 150.e-3  # 2.9 s BEC
+        self.t_2dmot_prephase = 2.e-3 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK  # no push-off window, so no 2D MOT picture; 150.e-3 brings it back (+.15 s)
 
         # MOT pre-load (Base(mot_preload=True), off by default): the MOT is
         # switched on at the end of each shot and loads through the gap to the
@@ -173,8 +138,10 @@ class ExptParams(ExptParamsWaxx):
         # self.t_mot_load_total = 1.0 #90212+90213, 2026-10-30  # four-knob bundle: N x1.53/1.50, width same, period 4.62 -> 4.47 s (mot_preload runs only)
         # self.t_mot_load_total = 0.7 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
         # self.t_mot_load_total = 0.58669 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
-        self.t_mot_load_total = 0.48 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK
-        self.t_mot_load_min = 0.1
+        # self.t_mot_load_total = 0.48 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # 2.9 s BEC
+        self.t_mot_load_total = 0.35 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK
+        # self.t_mot_load_min = 0.1  # 2.9 s BEC
+        self.t_mot_load_min = 0.08 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         
         # self.t_pump_to_F1 = 200.e-6
         self.t_pump_to_F1 = 0.00017744 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
@@ -182,7 +149,8 @@ class ExptParams(ExptParamsWaxx):
         self.t_optical_pumping_bias_rampup = 2.e-3
         
         # self.t_lightsheet_rampup = 75.e-3
-        self.t_lightsheet_rampup = 0.04 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        # self.t_lightsheet_rampup = 0.04 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
+        self.t_lightsheet_rampup = 0.06 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK
         self.t_lf_lightsheet_rampdown = 1.13
         # self.t_hf_lightsheet_rampdown = 1.1
         # self.t_hf_lightsheet_rampdown = 0.3
@@ -190,7 +158,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_lightsheet_rampdown = .27 #91427+91428+91434, 2026-11-02  # six-knob evap bundle (+0.8 s/shot), user OK
         # self.t_hf_lightsheet_rampdown = 0.5 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # self.t_hf_lightsheet_rampdown = 0.35 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
-        self.t_hf_lightsheet_rampdown = 0.46785 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        # self.t_hf_lightsheet_rampdown = 0.46785 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
+        self.t_hf_lightsheet_rampdown = 0.14 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.t_hf_lightsheet_rampdown2 = .74
         self.t_lf_lightsheet_rampdown2 = .02
         # self.t_lightsheet_rampdown3 = 200.e-3
@@ -213,18 +182,26 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_tweezer_1064_rampdown = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
         # self.t_hf_tweezer_1064_rampdown = 0.6 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # self.t_hf_tweezer_1064_rampdown = 0.45 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
-        self.t_hf_tweezer_1064_rampdown = 0.30 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK
+        # self.t_hf_tweezer_1064_rampdown = 0.30 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # 2.9 s BEC
+        self.t_hf_tweezer_1064_rampdown = 0.25 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.fraction_tau_hf_tweezer_evap1 = 0.17 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # evap 1 time constant / ramp time; 1/3 = the ramp before
         self.t_hf_tweezer_sheet_overlap = 0.1 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # tweezer load starts this long before the sheet evap ends (whole ms); 0 = one after the other, as before
         self.t_hf_tweezer_field_ramp = 2.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # the two small field steps in prepare_hf_tweezers (were t_feshbach_field_ramp, _ramp2 = 12.e-3)
         self.t_hf_raman_field_ramp = 10.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # ramp to i_hf_raman; 20.e-3 before
-        self.t_hf_raman_field_settle = 2.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # wait after the coil PID starts; 30.e-3 before (field settling NOT measured)
+        # self.t_hf_raman_field_settle = 2.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # wait after the coil PID starts; 30.e-3 before (field settling NOT measured)  # 2.9 s BEC
+        self.t_hf_raman_field_settle = 10.e-3 #2026-12-24  # 1.52 s BEC, user OK  # not from an optimization (0 there): the set point is at i_hf_raman for 40 ms before prepare_hf_tweezers returns
+        self.t_hf_sheet_hold = 0.06             # sheet-to-tweezer hand-over lasts this + t_lightsheet_rampdown3
+        self.t_hf_sheet_handover_knee = 0.084   # its first part: sheet lowered exponentially to the knee
+        self.v_pd_hf_sheet_handover_knee = 0.5  # then linearly to 0
+        self.t_hf_servo_before_evap2_end = 0.06 # coil PID on this long before evap 2 ends
+        self.t_hf_servo_walk = 0.03             # its walk to i_hf_raman; an 80 ms walk overshoots to 196.7 A (105135)
         # self.t_hf_tweezer_1064_rampdown2 = 300.e-3
         # self.t_hf_tweezer_1064_rampdown2 = 0.1 #87461, 2026-10-20
         # self.t_hf_tweezer_1064_rampdown2 = 0.2 #90212+90213, 2026-10-30  # four-knob bundle, see t_mot_load_total
         # self.t_hf_tweezer_1064_rampdown2 = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
         # self.t_hf_tweezer_1064_rampdown2 = 0.15 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
-        self.t_hf_tweezer_1064_rampdown2 = 0.11471 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        # self.t_hf_tweezer_1064_rampdown2 = 0.11471 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
+        self.t_hf_tweezer_1064_rampdown2 = 0.06 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK  # below t_hf_servo_before_evap2_end the field walk comes after evap 2
         self.t_tweezer_1064_adiabatic_stretch_ramp = .322
         self.t_tweezer_single_move = 4.e-3
         self.t_tweezer_movement_dt = 10.e-6
@@ -247,10 +224,12 @@ class ExptParams(ExptParamsWaxx):
         self.t_pre_lightsheet_rampup_delay = 0.e-3
         # self.t_magtrap = 1.2
         # self.t_magtrap = 0.8 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
-        self.t_magtrap = 0.71916 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        # self.t_magtrap = 0.71916 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
+        self.t_magtrap = 0. #105242+105246, 2026-12-24  # 1.52 s BEC, user OK  # no hold; the trap is on for the lightsheet ramp-up and its own ramp-down
         self.t_magtrap_ramp = .4
         # self.t_magtrap_ramp = 4.4
-        self.t_magtrap_rampdown = .05
+        # self.t_magtrap_rampdown = .05  # 2.9 s BEC
+        self.t_magtrap_rampdown = 0.03 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.t_yshim_rampdown = 10.e-3
         
         self.t_feshbach_field_rampup = 50.e-3
@@ -302,16 +281,20 @@ class ExptParams(ExptParamsWaxx):
         self.amp_push = 0.188
 
         #2D MOT
-        self.detune_d2v_c_2dmot = -2.9
+        # self.detune_d2v_c_2dmot = -2.9  # 2.9 s BEC
+        self.detune_d2v_c_2dmot = -2.15 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.amp_d2v_c_2dmot = 0.188
 
-        self.detune_d2h_c_2dmot = -2.29
+        # self.detune_d2h_c_2dmot = -2.29  # 2.9 s BEC
+        self.detune_d2h_c_2dmot = -1.54 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.amp_d2h_c_2dmot = 0.188
 
-        self.detune_d2v_r_2dmot = -3.85
+        # self.detune_d2v_r_2dmot = -3.85  # 2.9 s BEC
+        self.detune_d2v_r_2dmot = -3.1 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.amp_d2v_r_2dmot = 0.188
 
-        self.detune_d2h_r_2dmot = -6.73
+        # self.detune_d2h_r_2dmot = -6.73  # 2.9 s BEC
+        self.detune_d2h_r_2dmot = -5.98 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.amp_d2h_r_2dmot = 0.188
 
         self.v_2d_mot_current = 2.42
@@ -402,7 +385,8 @@ class ExptParams(ExptParamsWaxx):
 
         # mag trap
         # self.i_magtrap_init = 97.
-        self.i_magtrap_init = 92.004 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        # self.i_magtrap_init = 92.004 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
+        self.i_magtrap_init = 103. #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         self.i_magtrap_ramp_end = 85.
 
         self.v_xshim_current_magtrap = 1.3
@@ -562,7 +546,7 @@ class ExptParams(ExptParamsWaxx):
         # self.frequency_raman_transition = 119.4638257e6 #96087, 2026-11-21  # Ramsey 17 x 5 (10-500 us), +250 +/- 42 Hz (scaled) vs #92596+#92600; per-t centres spread ~150 Hz; Raman lock 49.10 GHz
         # self.frequency_raman_transition = 119.4635753e6 #92596+#92600, 2026-11-05  # Ramsey coarse (17 x 5) + fine (500 us, 15 x 12) inverse-variance mean, +/- 35 Hz, Raman lock 47.19-47.21 GHz; branch: sign-constrained profile, post hoc, next branch at delta-chi2 >= 13.8
 
-        self.frequency_raman_transition_nf_1m1_20 = 460.7e6 # 1.5 G 1,-1 to 2,0
+        # self.frequency_raman_transition_nf_1m1_20 = 460.7e6 # 1.5 G 1,-1 to 2,0 # not in use: set again below
         self.frequency_raman_transition_nf_1m1_2m2 = 458.4e6 # 1.5 G 1,-1 to 2,-2
         self.frequency_raman_transition_nf_10_21 = 462.85e6 # 1.5 G 1,-1 to 2,0
         self.frequency_raman_transition_nf_1m1_20 = 459.87e6 # 9 V X shim (v_x_shim_pol_contrast)

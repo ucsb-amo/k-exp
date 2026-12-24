@@ -41,7 +41,7 @@ class Control():
     # set by reset_coils (end of the outer coil's discharge, RTIO mu); a class
     # default so the kernel attribute exists before the first reset
     _t_outer_coil_reset_end_mu = np.int64(0)
-    # set by Image.abs_image_and_coil_down (opt-in), used up by the next reset_coils
+    # set by Image.abs_image_and_coil_down (also from abs_image), used up by the next reset_coils
     _outer_coil_down = False
     _t_outer_coil_down_mu = np.int64(0)
     _mot_on_in_coil_reset = False
@@ -147,7 +147,8 @@ class Control():
         530 ms (2026-12-23). Every other state runs the two resets below one
         after the other.
         """
-        outer_down = self._outer_coil_down
+        # not if the shot used the outer coil again after the picture
+        outer_down = self._outer_coil_down and not self.outer_coil.pid_on and self.outer_coil.i_supply == 0.
         self._outer_coil_down = False
         if trust_cached_state and outer_down and self.inner_coil.cached_off():
             self._reset_coils_after_ramp_down()

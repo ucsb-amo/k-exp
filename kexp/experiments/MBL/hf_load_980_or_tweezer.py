@@ -38,6 +38,7 @@ class hf_load_980_or_tweezer(EnvExperiment, Base):
         self.adjust('v_ry_980_load', min_val=0.15, max_val=2.2, step=0.1)
 
         Adjust.__init__(self)
+        self.p.t_magtrap = 0.71916  # hold in the trap; the 1.52 s BEC has none (2026-12-24)
         self.finish_prepare(shuffle=False) # keeps the arms alternating
 
     @kernel

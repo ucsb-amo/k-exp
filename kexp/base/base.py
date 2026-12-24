@@ -168,8 +168,6 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
 
         # (a cold run claims inside finish_prepare_wax; a warm one after its compile)
 
-        self._resolve_fast_bec()
-
         # the stage each diagnostic frame is taken in (the kernel reads it);
         # claim_hardware rewrites the record once the cameras are connected
         self.diag.resolve_stages(self.params, self.scan_xvars)
@@ -184,60 +182,6 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         if self.tweezer.traps == []:
             self.tweezer.add_tweezer_list()
         self.tweezer.save_trap_list()
-
-    def _calls_library_bec(self):
-        """fast_bec = -1: does this experiment make its BEC with the library's prepare_hf_tweezers? True when one of its
-        methods (or of its own base classes) calls it. False when it has its own prepare_hf_tweezers, or also plays the
-        steps itself (magtrap_and_load_lightsheet): those keep today's values. Reads the names in the compiled methods, so
-        comments do not count; warmup_kernel is ignored. Not seen: calls from functions outside the class."""
-        from kexp.base.cooling import Cooling
-        if type(self).prepare_hf_tweezers is not Cooling.prepare_hf_tweezers:
-            return False
-        done, used = {'warmup_kernel'}, set()
-        for cls in type(self).__mro__:
-            if cls.__module__.startswith(('kexp.base.', 'waxx.', 'waxa.', 'artiq.')):
-                continue
-            for name, f in vars(cls).items():
-                if name not in done:
-                    done.add(name)
-                    f = getattr(getattr(f, 'artiq_embedded', None), 'function', None) or f
-                    used.update(getattr(getattr(f, '__code__', None), 'co_names', ()))
-        if 'prepare_hf_tweezers' not in used:
-            return False
-        if 'magtrap_and_load_lightsheet' in used:
-            print("[fast_bec] automatic: off, this experiment also has its own copy of the sequence.")
-            return False
-        return True
-
-    def _resolve_fast_bec(self):
-        """Decides p.fast_bec (0 or 1 from here on). When 1, the values in expt_params.FAST_BEC_PARAMS go in, except those
-        this experiment set, scans, or takes from its own parameter class."""
-        from kexp.config.expt_params import ExptParams, FAST_BEC_PARAMS
-        p = self.params
-        for key in ('fast_bec', 'soft_outer_ramp'):
-            if key in self.xvarnames:
-                raise ValueError(f"{key} cannot be scanned. Use two runs.")
-        if p.fast_bec not in (-1, 0, 1) or p.soft_outer_ramp not in (0, 1):
-            raise ValueError(f"fast_bec must be -1, 0 or 1 and soft_outer_ramp 0 or 1, got {p.fast_bec} and {p.soft_outer_ramp}.")
-        auto = p.fast_bec == -1
-        d = vars(p)     # written directly: not recorded as the experiment's own values
-        d['fast_bec'] = int(self._calls_library_bec()) if auto else int(p.fast_bec)
-        d['soft_outer_ramp'] = 1 if d['fast_bec'] == 1 else int(p.soft_outer_ramp)
-        if d['fast_bec'] == 0:
-            if d['soft_outer_ramp'] == 1:
-                print("[fast_bec] off, soft outer coil ramp on.")
-            return
-        default = ExptParams()
-        own = set(d.get('_assigned_keys', ())) | set(self.xvarnames)
-        kept, new = [], []
-        for key, value in FAST_BEC_PARAMS.items():
-            if key in own or getattr(p, key) != getattr(default, key):
-                kept.append(key)
-            else:
-                d[key] = value
-                new.append(f"{key}={value:g}")
-        print(f"[fast_bec] on{' (automatic)' if auto else ''}: {', '.join(new)}; "
-              f"kept this experiment's own: {', '.join(kept) if kept else 'none'}")
 
     def _check_mot_preload(self):
         """Refuse (before any run id) a scanned or hand-set p.do_mot_preload --
@@ -569,6 +513,7 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         fast-frequency-update mode. A failure in that last step is printed and
         swallowed, so the original exception reaches the host."""
         self.cleanup_warmup_kernel()
+        self._light_off_after_failed_shot()
         if self.mot_preload:
             self.core.break_realtime()
             self.mot_preload_off()
@@ -598,7 +543,10 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         # raise (2026-10-23); the coil cache is trusted only after a normal shot
         self.reset_coils(trust_cached_state=self.shot_completed and self.fast_coil_reset)
         self.lightsheet.off()
-        self.tweezer.keep_ao2_on()   # the PID2 AO stays on between shots
+        if self.shot_completed:
+            self.tweezer.keep_ao2_on()   # the PID2 AO stays on between shots
+        else:
+            self._light_off_after_failed_shot()
 
         # TTL input FIFOs are drained in cleanup_scan_kernel_wax
 
@@ -624,6 +572,18 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
             self._mot_preload_at_shot_end()
 
         self.cleanup_scan_kernel_wax()
+
+    @kernel
+    def _light_off_after_failed_shot(self):
+        """scan_kernel raised, so its own switch-offs may not have run: tweezer,
+        3D MOT and D1 light and push beam off. The 2D MOT
+        beams and current stay as between normal shots."""
+        self.core.break_realtime()
+        self.tweezer.off()              # leaves the PID2 AO on, PID2 disabled
+        self.switch_d2_3d(0)
+        self.switch_d1_3d(0)
+        self.dds.push.off()
+        self.core.break_realtime()
 
     @kernel
     def _outputs_safe_now(self):

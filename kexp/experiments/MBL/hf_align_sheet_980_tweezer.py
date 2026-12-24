@@ -56,6 +56,7 @@ class hf_align_sheet_980_tweezer(EnvExperiment, Base):
         self.adjust('x_tweezer_offset', min_val=X_MIN, max_val=X_MAX, step=1.e-6, unit='um')
 
         self._announce = False
+        self.p.t_magtrap = 0.71916  # hold in the trap; the 1.52 s BEC has none (2026-12-24)
         self.finish_prepare(shuffle=False)
         self._announce = True
 

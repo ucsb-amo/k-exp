@@ -102,6 +102,7 @@ class mag_trap(EnvExperiment, Base):
 
         Adjust.__init__(self)
         self.adjust('ramp_down_lightsheet',0,1,1,dtype=int)
+        self.p.t_magtrap = 0.71916  # hold in the trap; the 1.52 s BEC has none (2026-12-24)
         self.finish_prepare(shuffle=True)
 
     @kernel

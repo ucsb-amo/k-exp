@@ -33,7 +33,7 @@ class Adjust(Scanner):
         self.adjust('v_zshim_current_gm',min_val=0.,max_val=9.9)
 
         self.adjust('i_magtrap_init',min_val=30.,max_val=160.)
-        self.adjust('t_magtrap',min_val=0.5,max_val=3.)
+        self.adjust('t_magtrap',min_val=0.,max_val=3.)
         self.adjust('v_xshim_current_magtrap',min_val=0.,max_val=9.9)
         self.adjust('v_yshim_current_magtrap',min_val=0.,max_val=9.9)
         self.adjust('v_zshim_current_magtrap',min_val=0.,max_val=9.9)
