@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QApplication
 from waxx.util.guis.device_control_gui import DeviceStateGUI
 
 from kexp.config.dds_id import dds_frame, dac_frame
-from kexp.util.guis.device_state_gui.monitor_panel import _composite_kwargs
+from kexp.util.guis.device_state_gui.monitor_panel import _composite_kwargs, _saved_defaults_kwargs
 
 def main():
     """Main application entry point"""
@@ -22,7 +22,8 @@ def main():
     # Create and show main window
     window = DeviceStateGUI(dds_frame=dds,
                             dac_frame=dac,
-                            **_composite_kwargs(dds, dac))
+                            **_composite_kwargs(dds, dac),
+                            **_saved_defaults_kwargs())
     window.show()
     
     # Run application

@@ -35,6 +35,19 @@ def _apd_stage_kwargs() -> dict:
     return {"apd_stage": True}
 
 
+def _saved_defaults_kwargs() -> dict:
+    """The "default" buttons follow the saved expt_params.py; a failure costs
+    that only (they keep the values from when the dashboard started)."""
+    import logging  # noqa: PLC0415
+    try:
+        from kexp.util.guis.device_state_gui.saved_defaults import saved_defaults  # noqa: PLC0415
+        return {"saved_defaults": saved_defaults()}
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "The saved defaults failed to load; \"default\" will not follow expt_params.py.")
+        return {}
+
+
 def _composite_kwargs(dds, dac) -> dict:
     """The Composite tab's definitions (kexp.config.composite_devices), its
     scenes, the monitor's connections (the tab's connection bar), what their
@@ -178,6 +191,7 @@ class MonitorClientPanel(WidgetPanelBase):
             dds_frame=dds,
             dac_frame=dac,
             **_composite_kwargs(dds, dac),
+            **_saved_defaults_kwargs(),
         )
         # Embedded directly (no scroll area), so the panel's minimum size is
         # the size that fits every channel card: the dock cannot be shrunk
