@@ -417,11 +417,11 @@ class Image():
                     self.dds.d2_2dh_c.off()
                     self.dds.d2_2dh_r.off()
                     self.dds.d2_2dv_c.off()
-                    self.dds.d2_2dv_c.off()
+                    self.dds.d2_2dv_r.off()
                 self.dds.d2_2dh_c.set_dds(amplitude=0.)
                 self.dds.d2_2dh_r.set_dds(amplitude=0.)
                 self.dds.d2_2dv_c.set_dds(amplitude=0.)
-                self.dds.d2_2dv_c.set_dds(amplitude=0.)
+                self.dds.d2_2dv_r.set_dds(amplitude=0.)
 
     @kernel
     def reset_imaging_beam_settings(self):
