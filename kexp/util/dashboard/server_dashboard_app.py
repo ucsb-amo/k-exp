@@ -15,7 +15,7 @@ What it does
 3. Loads :data:`SERVER_SPECS`, builds a :class:`ServerPanel` + supervisor
    per spec, a :class:`ServerLink` for every spec with a ``client_factory``
    (header conn/COM badges + graceful shutdown), the Running Servers and
-   Log panels, and the extra client panels (Device Control, Remote Control,
+   Log panels, and the extra client panels (Device Control,
    Ethernet Relay) for one-stop control on the lab PC.
 4. Shows the :class:`DashboardMainWindow` *before* starting any subprocess
    (transparency-first) and then autostarts the servers listed for this
@@ -54,7 +54,6 @@ from kexp.util.dashboard.client_registry import get_spec as _get_client_spec
 # dashboard for one-stop control on the lab PC.
 EXTRA_CLIENT_IDS_ON_SERVER_DASHBOARD: list[str] = [
     "device_control",
-    "remote_control",
     "ethernet_relay",
 ]
 

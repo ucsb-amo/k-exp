@@ -1,7 +1,7 @@
 """Remote Control settings that must not live in this public repository.
 
-The Google Voice number, the notification addresses and the whitelist (the phones allowed to text
-commands) are kept in one JSON file on the lab's Google Drive, next to
+The Google Voice number, the notification addresses and the whitelist (the phones and e-mail
+addresses allowed to send commands) are kept in one JSON file on the lab's Google Drive, next to
 the Gmail credentials (``REMOTE_CONTROL_CONFIG_FILEPATH`` in ``kexp.config.ip``)::
 
     {
@@ -16,9 +16,6 @@ Until 2026-09-28 the number and the addresses were constants in the code and the
 in ``%data%\\remote_whitelist.json``. ``load_settings`` reads that old whitelist file (read-only)
 when the Drive file holds no whitelist yet; the caller then saves, which moves it. The old file is
 left where it is.
-
-``emails`` is a list from when emails could send commands too. It gives no access any more; saving
-leaves it in the file unchanged.
 """
 import json
 import logging
@@ -90,13 +87,14 @@ def load_settings(path, legacy_whitelist_path=None):
     return settings, "none"
 
 
-def save_whitelist(path, phones):
-    """Write the phone whitelist into the settings file, keeping every other key it holds.
+def save_whitelist(path, phones, emails):
+    """Write the whitelist into the settings file, keeping every other key it holds.
 
     Raises SettingsFileUnreadable rather than overwrite a file it cannot parse.
     """
     data = _read_json(path) or {}
     data["phones"] = list(phones)
+    data["emails"] = list(emails)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)

@@ -33,7 +33,7 @@ class RemoteControl(CommandHandler):
         self.als_client = None
         self.precilaser_client = None
 
-        # label store: maps phone number → human label string
+        # label store: maps phone/email value → human label string
         self._labels: dict = {}
 
         # The Google Voice number, the notification addresses and the whitelist live in a file on
@@ -43,6 +43,9 @@ class RemoteControl(CommandHandler):
         self.email_handler.gvoice_number = self._settings["gvoice_number"]
         self.email_handler.slack_channel = self._settings["slack_email"]
         self.load_whitelist_from_file()
+
+        # Always allow the configured account to send commands to itself
+        self.add_to_whitelist(self.email_handler.email_address)
 
         if whitelist_source == "legacy":
             # First start after the move: copy the old whitelist into the Drive file.
@@ -57,8 +60,7 @@ class RemoteControl(CommandHandler):
         self.add_command_handler(["all"], self.handle_all_command)
 
     def load_whitelist_from_file(self):
-        """Add the whitelisted phones read from the settings file (self._settings). Email
-        addresses still listed there are ignored: only texts can send commands.
+        """Add the whitelist entries read from the settings file (self._settings).
 
         Supports both old format (plain strings) and new format
         ({"value": ..., "label": ...} objects).
@@ -76,19 +78,28 @@ class RemoteControl(CommandHandler):
             if value:
                 self.add_to_whitelist(value)
                 self._labels[value] = label
-        logger.info(f"Loaded {len(self.email_handler.phone_whitelist)} phones from whitelist.")
-        if data.get("emails"):
-            logger.info(f"Ignored {len(data['emails'])} email addresses in the whitelist: "
-                        f"only texts can send commands.")
+        for item in data.get("emails", []):
+            value, label = _entry(item)
+            if value:
+                self.add_to_whitelist(value)
+                self._labels[value] = label
+        logger.info(
+            f"Loaded {len(data.get('phones', []))} phones and "
+            f"{len(data.get('emails', []))} emails from whitelist."
+        )
 
     def save_whitelist_to_file(self):
-        """Write the whitelisted phones into the settings file, keeping its other keys."""
+        """Write the in-memory whitelist into the settings file, keeping its other keys."""
         def _obj(value):
             return {"value": value, "label": self._labels.get(value, "")}
 
         phones = [_obj(p) for p in self.email_handler.phone_whitelist]
+        emails = [
+            _obj(addr) for addr in self.email_handler.whitelist
+            if not addr.endswith("@txt.voice.google.com")
+        ]
         try:
-            save_whitelist(self._settings_path, phones)
+            save_whitelist(self._settings_path, phones, emails)
             logger.info(f"Whitelist saved to {self._settings_path}")
         except Exception as exc:
             logger.error(f"Could not save whitelist: {exc}")
