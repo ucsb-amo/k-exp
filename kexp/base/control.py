@@ -137,7 +137,15 @@ class Control():
         whose ramps go from 0 A to 0 A (~150 ms inner, ~200 ms outer). Never
         True after an exception: an underflow drops events, so a coil the
         cache calls off may still carry current.
+
+        Usual end of a high-field shot (trust_cached_state, outer PID on,
+        inner coil cached off): _reset_coils_together(), 275 ms instead of
+        530 ms (2026-12-23). Every other state runs the two resets below one
+        after the other.
         """
+        if trust_cached_state and self.outer_coil.pid_on and self.inner_coil.cached_off():
+            self._reset_coils_together()
+            return
 
         # igbt_magnet.off() already ends with discharge() -- do not add a
         # second discharge() here, it costs ~130 ms per coil for nothing.
@@ -156,6 +164,38 @@ class Control():
         else:
             self.inner_coil.stop_pid()
             self.inner_coil.off()
+
+    @kernel
+    def _reset_coils_together(self):
+        """Outer coil from its PID current to 0 A, then both coils discharged
+        at the same time. Only for the state reset_coils checks for.
+
+        Against stop_pid + 50 ms + off() + discharge() per coil: the ramp
+        starts as soon as the supply has taken over from the PID (the 90 ms
+        at constant current in between are gone), and the inner switch closes
+        with the outer one, after the outer current is zero. Measured with
+        the outer transducer (182 and 194 A, #104994): below 1 A at least
+        35 ms before the outer switch opens, below 0.3 A from then on. Atom
+        number 1.02 +/- 0.01 of the slow reset's, period 3.59 -> 3.34 s
+        (#104995-104998).
+        """
+        self.inner_coil.pid_ttl.off()
+        self.inner_coil.set_supply(0.)
+        self.inner_coil.set_voltage(0.)
+
+        self.outer_coil.stop_pid()
+        self.outer_coil.rampdown()
+        self.outer_coil.igbt_ttl.off()
+        delay(5.e-3)
+
+        self.outer_coil.on()
+        self.inner_coil.on()
+        self.outer_coil.set_supply(0.)
+        self.outer_coil.set_voltage(0.)
+        delay(130.e-3)      # as igbt_magnet.discharge()
+        self.outer_coil.igbt_ttl.off()
+        self.inner_coil.igbt_ttl.off()
+        self._t_outer_coil_reset_end_mu = now_mu()
 
     @kernel
     def arm_scopes(self):
