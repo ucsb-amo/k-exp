@@ -51,7 +51,7 @@ class hf_bec(EnvExperiment, Base):
         self.data.t_pulse = self.data.add_data_container(self.p.N_pulses, float)
         self.data.apd_no_atoms = self.data.add_data_container(1, float)
 
-        self.finish_prepare(shuffle=True)
+        self.finish_prepare(shuffle='axis')
 
     @kernel
     def scan_kernel(self):

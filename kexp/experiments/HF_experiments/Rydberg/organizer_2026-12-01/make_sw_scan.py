@@ -62,7 +62,7 @@ class hf_bec(EnvExperiment, Base):
         self.p.v_pd_ry_980 = 2.8
 
         self.p.N_repeats = 1
-        self.finish_prepare(shuffle=True)
+        self.finish_prepare(shuffle='axis')
 
     @kernel
     def scan_kernel(self):

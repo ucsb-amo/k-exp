@@ -34,7 +34,7 @@ class scan_stages(EnvExperiment, Base):
 
         # self.p.N_repeats = 2
 
-        self.finish_prepare(shuffle=True)
+        self.finish_prepare(shuffle='axis')
 
     @kernel
     def scan_kernel(self):

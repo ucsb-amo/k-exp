@@ -47,7 +47,7 @@ class hf_bec(EnvExperiment, Base):
         self.xvar('do_980_pulse', [0, 1])
 
         self.p.N_repeats = 1
-        self.finish_prepare(shuffle=True)
+        self.finish_prepare(shuffle='axis')
 
     @kernel
     def scan_kernel(self):

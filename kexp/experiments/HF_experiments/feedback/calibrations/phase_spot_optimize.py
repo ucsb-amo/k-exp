@@ -46,7 +46,7 @@ class phase_spot(EnvExperiment, Base):
 
         # self.p.frequency_detuned_hf_midpoint = -518.50e6
 
-        self.finish_prepare(shuffle=True)
+        self.finish_prepare(shuffle='axis')   # up_first() reads sort_idx
 
     @kernel
     def up_first(self) -> TBool:
@@ -58,10 +58,10 @@ class phase_spot(EnvExperiment, Base):
         regardless of how the scan order was shuffled.
 
         Repeats are laid out along the axis as [v0]*R + [v1]*R + ..., so the
-        repeat slot is (canonical index) % R.  finish_prepare(shuffle=True)
+        repeat slot is (canonical index) % R.  finish_prepare(shuffle='axis')
         permutes that list once and records the permutation in
         xvar.sort_idx; the counter walks the shuffled list, so the canonical
-        index is sort_idx[counter].  Needs shuffle=True (sort_idx is an empty
+        index is sort_idx[counter].  Needs shuffle='axis' (sort_idx is an empty
         list otherwise).
 
         Kernel-side (2026-09-27): this was a host RPC with no timeline slack
