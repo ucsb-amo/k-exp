@@ -41,6 +41,10 @@ class Control():
     # set by reset_coils (end of the outer coil's discharge, RTIO mu); a class
     # default so the kernel attribute exists before the first reset
     _t_outer_coil_reset_end_mu = np.int64(0)
+    # set by Image.abs_image_and_coil_down (opt-in), used up by the next reset_coils
+    _outer_coil_down = False
+    _t_outer_coil_down_mu = np.int64(0)
+    _mot_on_in_coil_reset = False
 
     def __init__(self):
         # just to get syntax highlighting, placeholders
@@ -143,6 +147,12 @@ class Control():
         530 ms (2026-12-23). Every other state runs the two resets below one
         after the other.
         """
+        outer_down = self._outer_coil_down
+        self._outer_coil_down = False
+        if trust_cached_state and outer_down and self.inner_coil.cached_off():
+            self._reset_coils_after_ramp_down()
+            return
+
         if trust_cached_state and self.outer_coil.pid_on and self.inner_coil.cached_off():
             self._reset_coils_together()
             return
@@ -195,6 +205,25 @@ class Control():
         delay(130.e-3)      # as igbt_magnet.discharge()
         self.outer_coil.igbt_ttl.off()
         self.inner_coil.igbt_ttl.off()
+        self._t_outer_coil_reset_end_mu = now_mu()
+
+    @kernel
+    def _reset_coils_after_ramp_down(self):
+        """Only after Image.abs_image_and_coil_down: the outer coil was already ramped to 0 A. No discharge step
+        (it carries no current above 0.07 A, 105101). The next MOT goes on at once, while the outer switch waits
+        until 70 ms after the ramp started (below 1 A at 47 ms, 105101); with the per-shot field read on, the MOT
+        waits for the read as usual."""
+        self.outer_coil.pid_ttl.off()
+        self.outer_coil.pid_on = False
+        self.outer_coil.set_supply(0.)
+        self.outer_coil.set_voltage(0.)
+        if self.mot_preload and not self.read_magnetometer_per_shot:
+            self.mot_preload_on()
+            self._mot_on_in_coil_reset = True
+        t = self.core.mu_to_seconds(now_mu() - self._t_outer_coil_down_mu)
+        if t < 70.e-3:
+            delay(70.e-3 - t)
+        self.outer_coil.igbt_ttl.off()
         self._t_outer_coil_reset_end_mu = now_mu()
 
     @kernel

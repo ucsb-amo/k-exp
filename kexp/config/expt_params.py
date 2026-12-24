@@ -3,9 +3,51 @@ from numpy import int64
 from waxx.config.expt_params import ExptParams as ExptParamsWaxx
 from kexp.config.dds_calibration import DDS_VVA_Calibration
 
+# Values the fast HF tweezer BEC uses instead of the ones in ExptParams (#105151+105153, 2026-12-24). Base._resolve_fast_bec
+# puts them in at finish_prepare(), only when fast_bec is on; a value the experiment set itself or scans stays.
+FAST_BEC_PARAMS = {
+    # 't_mot_load_total': 0.3, #105151+105153, 2026-12-24
+    't_mot_load_total': 0.35, #105242+105246, 2026-12-24  # 0.48 without
+    't_mot_load_min': 0.08,                # 0.1 without
+    # 't_lightsheet_rampup': 0.08, #105151+105153, 2026-12-24
+    't_lightsheet_rampup': 0.06, #105242+105246, 2026-12-24  # 0.04 without
+    't_hf_lightsheet_rampdown': 0.14,      # 0.46785 without
+    't_hf_tweezer_1064_rampdown': 0.25,    # 0.30 without
+    # 't_hf_tweezer_1064_rampdown2': 0.08, #105151+105153, 2026-12-24
+    't_hf_tweezer_1064_rampdown2': 0.06, #105242+105246, 2026-12-24  # 0.11471 without
+    't_hf_raman_field_settle': 10.e-3,     # 2.e-3 without; NOT from these runs (0 there): the set point is at i_hf_raman for 40 ms before the function returns
+    # 't_magtrap': 0.03, #105151+105153, 2026-12-24
+    't_magtrap': 0., #105242+105246, 2026-12-24  # 0.71916 without
+    't_magtrap_rampdown': 0.03,            # .05 without
+    'detune_d2v_c_2dmot': -2.15,           # -2.9 without
+    'detune_d2h_c_2dmot': -1.54,           # -2.29 without
+    'detune_d2v_r_2dmot': -3.1,            # -3.85 without
+    'detune_d2h_r_2dmot': -5.98,           # -6.73 without
+    't_2dmot_prephase': 2.e-3, #105242+105246, 2026-12-24  # 150.e-3 without; no push-off window, so no 2D MOT frame. Set 150.e-3 to get it (+.15 s)
+    'i_magtrap_init': 103.,                # 92.004 without
+}
+
 class ExptParams(ExptParamsWaxx):
     def __init__(self):
         super().__init__()
+
+        # HF tweezer BEC of prepare_hf_tweezers: 1 = fast sequence (#105151+105153, 2026-12-24), 0 = the one of #105056.
+        # One experiment: self.p.fast_bec = 1 (or 0) in prepare(), before finish_prepare(). Not an xvar.
+        # THE DEFAULT FOR EVERYONE, a person keeps ONE of these two lines:
+        # self.fast_bec = 0       # choice A: fast only where a file asks for it
+        self.fast_bec = -1 #105242+105246, 2026-12-24  # choice B, user OK: STANDARD OPERATION in every experiment that uses the library's prepare_hf_tweezers (Base._calls_library_bec)
+
+        # Outer coil ramp of prepare_hf_tweezers with fast_bec = 0: 0 = the 50 ms ramp (peaks 197 to 214.6 A, 105142; the
+        # limit is 210 A), 1 = the soft ramp (at most 199.3 A, 105156). The fast sequence always uses the soft one.
+        # A person decides the default:
+        self.soft_outer_ramp = 0
+
+        # fast sequence only (#105151+105153, 2026-12-24):
+        self.t_hf_sheet_hold = 0.06             # sheet-to-tweezer hand-over lasts this + t_lightsheet_rampdown3
+        self.t_hf_sheet_handover_knee = 0.084   # its first part: sheet lowered exponentially to the knee
+        self.v_pd_hf_sheet_handover_knee = 0.5  # then linearly to 0
+        self.t_hf_servo_before_evap2_end = 0.06 # coil PID on this long before evap 2 ends
+        self.t_hf_servo_walk = 0.03             # its walk to i_hf_raman; an 80 ms walk overshoots to 196.7 A (105135)
 
         self.t_rtio = 8.e-9
 

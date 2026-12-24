@@ -162,7 +162,7 @@ class diagnostic_frame(diagnostic_frame_waxx):
 
         # 2D MOT: mot(), the 2D-MOT-only window before the push comes on
         # t = -10 ms saw the push on (84547-84556), 2026-10-01 -> -60 ms #84556, 2026-10-01
-        self.img_2dmot = self.image(cameras.basler_2dmot, t_offset=-60.e-3,
+        self.img_2dmot = self.image(cameras.basler_2dmot, t_offset=-60.e-3, t_stage='t_2dmot_prephase', # not taken when the window is shorter
                                     exposure_time=3.5e-3, gain=20., roi=[1685, 741, 1959, 1022],
                                     max_exposure_time=5.e-3, # push on 62 ms after the edge, rolling ROI 15-56 ms
                                     label='2D MOT fluorescence', show='image')
@@ -194,7 +194,8 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # MOT basler
         # mot(): before the load ends. t = -50 ms (2026-10-01) -> -150 ms #84561, 2026-10-01
         # (>= 100 ms from the GM edge); not taken for a load shorter than that
-        self.img_mot = self.image(cameras.mot_basler, t_offset=-150.e-3, t_stage='t_mot_load',
+        # t = -150 ms -> -75 ms #105242+105246, 2026-12-24: inside the shortest in-shot load of the fast BEC (80 ms)
+        self.img_mot = self.image(cameras.mot_basler, t_offset=-75.e-3, t_stage='t_mot_load',
                                   exposure_time=300.e-6, gain=3., roi=[1607, 632, 2541, 1711],
                                   max_exposure_time=20.e-3, # ends >= 70 ms before the load does
                                   label='MOT fluorescence', show='image')
@@ -203,8 +204,10 @@ class diagnostic_frame(diagnostic_frame_waxx):
         # GM (84546-84561) -> triggered 25 ms before GM starts #84561, 2026-10-01: a rolling
         # exposure across CMOT end, GM and the ramp start; blank at the MOT settings (max 1 DN,
         # 84858-84867): the whole GM at full gain
+        # 3 ms, 30 dB -> 0.3 ms, 3 dB #105246, 2026-12-24: 3 ms / 30 dB saturates (105251), and the camera needs > 117 ms
+        # after the MOT frame to change its settings (closer, it kept the MOT frame's)
         self.img_gm = self.image(cameras.mot_basler, t_offset=-25.e-3,
-                                 exposure_time=3.e-3, gain=30., roi=[1668, 1049, 2373, 1767],
+                                 exposure_time=300.e-6, gain=3., roi=[1668, 1049, 2373, 1767],
                                  max_exposure_time=10.e-3, # GM + ramp (~9 ms); dark after
                                  label='GM fluorescence', show='image')
 

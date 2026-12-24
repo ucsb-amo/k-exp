@@ -328,6 +328,38 @@ class Image():
         self.pwoa_and_dark_img()
 
     @kernel
+    def abs_image_and_coil_down(self):
+        """Opt-in fast end of a shot: abs_image() with the outer coil going down between the pictures. For
+        experiments that do nothing with the atoms or the field after the atom picture. The PID hands over to the
+        supply (stop_pid, 30 ms) in the first camera gap, the supply goes to 0 in 10 ms after the light picture, and
+        reset_coils then skips its own ramp and the discharge. Light and dark picture are taken at a different field
+        than the atom picture. Full gain with Base(mot_preload=True, read_magnetometer_per_shot=False,
+        diagnostic_images=False). Without the PID on this is abs_image()."""
+        if not self.outer_coil.pid_on:
+            self.abs_image()
+            return
+        self.light_image()
+        self.tweezer.off()
+        self.lightsheet.off()
+
+        t_mu = now_mu()
+        self.outer_coil.stop_pid()
+        t = self.core.mu_to_seconds(now_mu() - t_mu)
+        if t < self.camera_params.t_light_only_image_delay:
+            delay(self.camera_params.t_light_only_image_delay - t)
+        self.light_image()
+        self.close_imaging_shutters()
+
+        self._t_outer_coil_down_mu = now_mu()
+        self.outer_coil.ramp_supply(t=10.e-3, i_end=0., n_steps=50, t_analog_delay=0.)
+        self.outer_coil.set_voltage(0.)
+        self.outer_coil.i_pid = 0.      # a full reset after an exception must not bring the current back
+        self._outer_coil_down = True
+        if self.camera_params.t_dark_image_delay > 10.e-3:
+            delay(self.camera_params.t_dark_image_delay - 10.e-3)
+        self.dark_image()
+
+    @kernel
     def abs_image_in_trap(self):
         """Abs image, but takes the light image with the tweezer light on.
         """        
