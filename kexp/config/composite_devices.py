@@ -164,6 +164,8 @@ V_SHIM_WARN = 3.5
 #: hard limit is a typo guard.
 DETUNE_D1_WARN = (0., 15.)
 DETUNE_D1_MAX = 30.
+#: A D1 VVA at or below this is "at 0 V" (off).
+V_VVA_OFF = 1.e-3
 
 
 def _float(value):
@@ -1796,11 +1798,28 @@ def _d1_detuning_arg(name, dds, label, param):
                        f"{param}.")
 
 
+def _d1_vva_readback(dds):
+    """The VVA voltage, or None at 0 V.  switch_d1_3d(0) -- every run's end, and
+    Turn off -- puts it at 0 V; a field that followed it there would make the
+    next Turn on or Set send 0 V, an open switch with no light.  With None the
+    field keeps the last voltage sent (the default, when there is none)."""
+    def get(ctx):
+        v = ctx.dds_v_pd(dds)
+        return v if v is not None and v > V_VVA_OFF else None
+    return get
+
+
+def _d1_vva_text(ctx):
+    v = [ctx.dds_v_pd(name) for name in ("d1_3d_c", "d1_3d_r")]
+    return None if None in v else f"cooler {v[0]:.3f} V, repump {v[1]:.3f} V"
+
+
 def _d1_vpd_arg(name, dds, label, param):
     return Arg(name, label, unit="V", decimals=3, step=0.05, minimum=0., maximum=V_DAC_MAX,
                default=lambda ctx: getattr(ctx.params, param, None),
-               readback=lambda ctx: ctx.dds_v_pd(dds),
-               tooltip=f"{dds} VVA (v_pd). ↺ = ExptParams {param} (derived from the "
+               readback=_d1_vva_readback(dds),
+               tooltip=f"{dds} VVA (v_pd) while the beam is on; Turn off puts it at 0 V "
+                       f"and this field keeps the last value. ↺ = ExptParams {param} (derived from the "
                        f"power fraction, so it is not offered for 'adopt as default').")
 
 
@@ -1833,12 +1852,27 @@ D1_GM = CompositeDevice(
         Op("off", "Turn off", code="expt.switch_d1_3d(0)", tooltip="switch_d1_3d(0)."),
         Op("set", "Set", args=("det_c", "det_r", "v_c", "v_r"), code=D1_SET,
            tooltip="Detunings and VVAs rewritten; switch state kept."),
+        # One beam: the bare switch would open it with the VVA still at 0 V.
+        Op("cooler_on", "Turn cooler on only", args=("det_c", "v_c"), code="""
+expt.dds.d1_3d_c.set_dds_gamma(delta={det_c})
+expt.dds.d1_3d_c.update_dac_setpoint({v_c})
+expt.dds.d1_3d_c.on()
+"""),
+        Op("cooler_off", "Turn cooler off only", code="expt.dds.d1_3d_c.off()"),
+        Op("repump_on", "Turn repump on only", args=("det_r", "v_r"), code="""
+expt.dds.d1_3d_r.set_dds_gamma(delta={det_r})
+expt.dds.d1_3d_r.update_dac_setpoint({v_r})
+expt.dds.d1_3d_r.on()
+"""),
+        Op("repump_off", "Turn repump off only", code="expt.dds.d1_3d_r.off()"),
     ),
-    lamps=(Lamp("cooler", "dds", "d1_3d_c"), Lamp("repump", "dds", "d1_3d_r")),
+    lamps=(Lamp("cooler", "dds", "d1_3d_c", ops=("cooler_on", "cooler_off")),
+           Lamp("repump", "dds", "d1_3d_r", ops=("repump_on", "repump_off"))),
+    readouts=(Readout("VVA now:", _d1_vva_text),),
     state=_d1_state,
     layout=(
         Buttons(("on", "off"), main=True),
-        FieldRow(("det_c", "det_r"), ("set",)),
+        FieldRow(("det_c", "det_r"), ("set",), defaults=("det_c", "det_r", "v_c", "v_r")),
         FieldRow(("v_c", "v_r")),
     ),
 )
