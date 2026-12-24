@@ -29,7 +29,7 @@ class mag_trap(EnvExperiment, Base):
         # self.camera_params.exposure_time = self.p.t_imaging_pulse
         # self.camera_params.amp_imaging = 2.5
 
-        self.p.t_tof = 50.e-6
+        self.p.t_tof = 150.e-6
         
         # self.xvar('beans',np.linspace(1,30.,30))
 
@@ -85,7 +85,7 @@ class mag_trap(EnvExperiment, Base):
         # self.xvar('t_lightsheet_rampdown3',np.linspace(0.,175.,11)*1.e-3)
         
         # self.adjust('t_tweezer_hold',0.,100.e-3)
-        self.p.N_repeats = 100
+        self.p.N_repeats = 1000
         # self.xvar('beans',np.linspace(1,10,10))
         # self.p.t_mot_load = 1.
             

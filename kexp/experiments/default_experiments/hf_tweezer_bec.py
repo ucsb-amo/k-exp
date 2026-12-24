@@ -20,8 +20,8 @@ class hf_bec(EnvExperiment, Base):
         # self.p.v_pd_hf_tweezer_1064_rampdown2_end
         # self.p.t_tweezer_hold = 100.e-3
         # self.p.t_tweezer_hold = 900.e-3 #87461 (20 ms gave +20-40 % vs 100 ms), 2026-10-20
-
-        self.xvar('t_tof',np.linspace(0.,3000.,7)*1.e-6)
+        self.p.t_tof = 50.e-6
+        self.xvar('t_tof',np.linspace(1500.,4000.,7)*1.e-6)
         # self.xvar('v_hf_tweezer_paint_amp_max',np.linspace(-2.,4.99,6))
         # self.xvar('v_pd_hf_tweezer_1064_rampdown2_end',np.linspace(0.2,2.0,6))
         # self.xvar('i_hf_lightsheet_evap2_current', np.linspace(192.7, 193.8, 7))
@@ -30,7 +30,7 @@ class hf_bec(EnvExperiment, Base):
         # self.p.v_pd_hf_tweezer_1064_rampdown_end = 0.16
     
         # self.xvar('t_hf_tweezer_1064_rampdown2',np.linspace(0.1,0.7,10))
-        # self.p.t_hf_tweezer_1064_rampdown2=0.3
+        # self.p.t_hf_tweezer_1064_rampdown2=0.3 
         # self.p.v_pd_hf_tweezer_1064_rampdown2_end = 0.9
         # self.p.v_hf_tweezer_paint_amp_max = 4.9
 
@@ -38,7 +38,7 @@ class hf_bec(EnvExperiment, Base):
         # self.p.amp_imaging = 1.5
         # self.camera_params.gain = 300.
 
-        self.p.t_tof = 2.e-3
+        # self.p.t_tof = 2.e-3
         # self.p.t_tof = 5.e-6
 
         # self.p.t_imaging_pulse = 200.e-6
@@ -60,7 +60,7 @@ class hf_bec(EnvExperiment, Base):
         # self.adjust('t_imaging_pulse',10.e-6,500.e-6,10.e-6)
         # self.adjust('t_tof',5.e-6,2000.e-6,100.e-6)
 
-        # Adjust.__init__(self)
+        Adjust.__init__(self)
         self.finish_prepare(shuffle=False)
 
 

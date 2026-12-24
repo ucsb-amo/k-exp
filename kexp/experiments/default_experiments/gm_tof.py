@@ -8,7 +8,8 @@ class gm_tof(EnvExperiment, Base):
     def prepare(self):
         Base.__init__(self,setup_camera=True,save_data=True,
                       camera_select=cameras.xy_basler,
-                      imaging_type=img_types.ABSORPTION,diagnostic_images=False)
+                      imaging_type=img_types.ABSORPTION,diagnostic_images=False,
+                      mot_preload=False)
 
         # self.xvar('frequency_detuned_imaging',np.arange(350.,450.,3)*1.e6)]
 
@@ -19,18 +20,20 @@ class gm_tof(EnvExperiment, Base):
 
         self.p.imaging_state = 2.
         self.p.t_tof = 15.e-3
-        self.p.t_mot_load = .5
-        self.p.N_repeats = 5
+        # self.p.t_mot_load = 0.1 # to see this, add mot_preload=False in base init 
+        self.p.t_mot_load = 1.
+        self.p.N_repeats = 1
+        # self.p.i_mot = 30.w
 
         # self.xvar('t_mot_load',[0.05,0.1,0.25])
-        self.xvar('t_tof',np.linspace(10.,20.,10)*1.e-3)
-
+        self.xvar('t_tof',np.linspace(10.,20.,7)*1.e-3)
+        # self.p.detune_d2_r_mot = -2.6
         # self.xvar('amp_imaging',np.linspace(0.25,1.,8))
         # self.xvar('v_xshim_current_gm',np.linspace(0.,1.,8))
         # self.xvar('v_yshim_current_gm',np.linspace(0.,3.,8))
         # self.xvar('v_zshim_current_gm',np.linspace(.6,1.1,15))
         # self.p.v_xshim_current_gm = .3
-        # self.p.v_yshim_current_gm = 2.5
+        self.p.v_yshim_current_gm = 2.4
         # self.p.v_zshim_current_gm =
 
         # self.xvar('pfrac_r_gmramp_end',np.linspace(0.01,0.9,8))

@@ -7,15 +7,15 @@ class gm_tof(EnvExperiment, Base):
 
     def prepare(self):
         Base.__init__(self,
-                      camera_select=cameras.z_basler,
-                      save_data=False)
+                      camera_select=cameras.xy_basler,
+                      save_data=True)
 
         # self.xvar('frequency_detuned_imaging',np.arange(-50.,50.,5)*1.e6)
 
         # self.xvar('dumdum',np.linspace(1.,50.,50))
 
-        # self.xvar('t_tof',np.linspace(0.03,1.2,10)*1.e-3)
-
+        self.xvar('t_tof',np.linspace(0.03,1.2,10)*1.e-3)
+        self.p.i_mot = 30.
         self.p.t_tof = 10.e-6
         # self.xvar('detune_d2_r_hmot', np.linspace(-7., -1.,8))
         # self.xvar('detune_d2_c_hmot', np.linspace(-3.4, -1.,8))
@@ -29,9 +29,9 @@ class gm_tof(EnvExperiment, Base):
 
         # self.adjust('i_mot',min_val=0., max_val=80.)
 
-        self.adjust('v_xshim_current',min_val=0.,max_val=9.9)
-        self.adjust('v_yshim_current',min_val=0.,max_val=9.9)
-        self.adjust('v_zshim_current',min_val=0.,max_val=9.9)
+        # self.adjust('v_xshim_current',min_val=0.,max_val=9.9)
+        # self.adjust('v_yshim_current',min_val=0.,max_val=9.9)
+        # self.adjust('v_zshim_current',min_val=0.,max_val=9.9)
         # self.v_xshim_current=2.
         # self.v_xshim_current=1.
         # self.v_xshim_current=0.45
@@ -40,7 +40,7 @@ class gm_tof(EnvExperiment, Base):
         self.p.imaging_state = 2.
         # self.p.t_tof = 20e-6
         # self.p.t_mot_load = 0.5
-        self.p.N_repeats = 3000
+        self.p.N_repeats = 1
 
 
         # self.camera_params.gain = 28. 
