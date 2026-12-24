@@ -909,6 +909,12 @@ class Cooling():
             detune_d2_r = dv,
             amp_d2_r = dv,
             i_supply = dv):
+        """Compressed MOT with D2 repump and D1 cooler.
+
+        The arguments amp_d1_c and i_supply are ignored: the D1 cooler is set
+        by v_pd_d1_c, and the inner coil supply is set to
+        params.i_magtrap_init.
+        """
         
         ### Start Defaults ###
         if detune_d1_c == dv:
@@ -952,6 +958,12 @@ class Cooling():
             amp_d1_c = dv,
             amp_d2_r = dv,
             i_supply = dv):
+        """Compressed MOT with the D1 cooler and D2 repump detunings swept.
+
+        The arguments amp_d1_c and i_supply are ignored: the D1 cooler is set
+        by v_pd_d1_c, and the inner coil supply is set to
+        params.i_magtrap_init.
+        """
         
         ### Start Defaults ###
         if v_pd_d1_c == dv:
@@ -1012,6 +1024,11 @@ class Cooling():
             v_zshim_current=dv,
             v_yshim_current=dv,
             v_xshim_current=dv):
+        """Gray molasses on D1, with the inner coil switched off.
+
+        The argument t_shim_change_pretrigger is ignored: the shims are set
+        t_magnet_off_pretrigger before the cursor.
+        """
         
         ### Start Defaults ###
         if detune_d1 != dv:
