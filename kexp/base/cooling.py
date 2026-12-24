@@ -159,7 +159,8 @@ class Cooling():
                               paint=True,keep_trap_frequency_constant=False,
                               tau=-self.p.t_hf_tweezer_1064_ramp/3)
 
-        # self.diag.img_tweezer_load_x.trigger()      # diagnostic frames (no-op when off)
+        # needed for img_tweezer_evap_x too: without it the first two shots of a run got this frame's camera settings (105289; 105294 with it)
+        self.diag.img_tweezer_load_x.trigger()      # diagnostic frames (no-op when off)
         # self.diag.img_tweezer_pickoff.trigger()
                           
         # lightsheet ramp down (to off)
