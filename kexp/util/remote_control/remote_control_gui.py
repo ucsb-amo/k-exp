@@ -1,6 +1,7 @@
 """
 PyQt6 GUI for K-Exp Remote Control
-Polls Gmail for SMS/email commands, shows poll status, logs, and whitelist editor.
+Polls Gmail for commands texted to the lab's Google Voice number, shows poll status, logs and
+the whitelist editor.
 """
 
 import logging
@@ -192,7 +193,7 @@ class PollingThread(QThread):
 # ---------------------------------------------------------------------------
 
 class WhitelistEditor(QDialog):
-    """Dialog for viewing and editing the phone/email whitelist."""
+    """Dialog for viewing and editing the phone whitelist."""
 
     def __init__(self, controller, parent=None):
         super().__init__(parent)
@@ -206,7 +207,7 @@ class WhitelistEditor(QDialog):
         layout = QVBoxLayout(self)
 
         info = QLabel(
-            "Phones (10 digits) and email addresses that are allowed to send commands."
+            "Phones (10 digits) that are allowed to text commands. Emails cannot send commands."
         )
         info.setWordWrap(True)
         layout.addWidget(info)
@@ -245,9 +246,6 @@ class WhitelistEditor(QDialog):
         rows = []
         for phone in sorted(eh.phone_whitelist):
             rows.append(("phone", phone, labels.get(phone, "")))
-        for addr in sorted(eh.whitelist):
-            if not addr.endswith("@txt.voice.google.com"):
-                rows.append(("email", addr, labels.get(addr, "")))
         for kind, value, label in rows:
             row = self._table.rowCount()
             self._table.insertRow(row)
@@ -273,11 +271,14 @@ class WhitelistEditor(QDialog):
 
     def _add_entry(self):
         text, ok = QInputDialog.getText(
-            self, "Add entry", "Enter a 10-digit phone number or email address:"
+            self, "Add entry", "Enter a 10-digit phone number:"
         )
         if not ok or not text.strip():
             return
-        self._controller.add_to_whitelist(text.strip())
+        if not self._controller.add_to_whitelist(text.strip()):
+            QMessageBox.warning(self, "Not added", "Enter a 10-digit phone number. "
+                                "Emails cannot send commands.")
+            return
         self._controller.save_whitelist_to_file()
         self._populate()
 
@@ -285,26 +286,15 @@ class WhitelistEditor(QDialog):
         row = self._table.currentRow()
         if row < 0:
             return
-        kind_item  = self._table.item(row, 0)
         value_item = self._table.item(row, 1)
-        if kind_item is None or value_item is None:
+        if value_item is None:
             return
-        kind  = kind_item.text()
         value = value_item.text()
         eh = self._controller.email_handler
 
-        if kind == "phone":
-            if value in eh.phone_whitelist:
-                eh.phone_whitelist.remove(value)
-            self._controller._labels.pop(value, None)
-            gv_email = f"1{eh.gvoice_number}.1{value}.placeholder@txt.voice.google.com"
-            if gv_email in eh.whitelist:
-                eh.whitelist.remove(gv_email)
-        elif kind == "email":
-            lc = [a.lower() for a in eh.whitelist]
-            if value.lower() in lc:
-                eh.whitelist.pop(lc.index(value.lower()))
-            self._controller._labels.pop(value, None)
+        if value in eh.phone_whitelist:
+            eh.phone_whitelist.remove(value)
+        self._controller._labels.pop(value, None)
 
         self._controller.save_whitelist_to_file()
         self._populate()

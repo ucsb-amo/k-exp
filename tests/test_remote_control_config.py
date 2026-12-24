@@ -49,11 +49,13 @@ def test_nothing_found_gives_empty_settings(tmp_path):
 
 def test_saving_keeps_the_other_keys(tmp_path):
     drive = tmp_path / "remote_control.json"
-    _write(drive, {"gvoice_number": GV, "slack_email": "chan@example.com", "phones": []})
-    rc_config.save_whitelist(str(drive), [{"value": PHONE, "label": ""}], [])
+    _write(drive, {"gvoice_number": GV, "slack_email": "chan@example.com", "phones": [],
+                   "emails": [MAIL]})
+    rc_config.save_whitelist(str(drive), [{"value": PHONE, "label": ""}])
     data = json.loads(drive.read_text(encoding="utf-8"))
     assert data["gvoice_number"] == GV and data["slack_email"] == "chan@example.com"
-    assert data["phones"] == [{"value": PHONE, "label": ""}] and data["emails"] == []
+    assert data["phones"] == [{"value": PHONE, "label": ""}]
+    assert data["emails"] == [MAIL]                             # no longer used, but not deleted
 
 
 def test_an_unreadable_file_is_never_overwritten(tmp_path):
@@ -62,7 +64,7 @@ def test_an_unreadable_file_is_never_overwritten(tmp_path):
     settings, source = rc_config.load_settings(str(drive))
     assert source == "none" and settings["phones"] == []
     with pytest.raises(rc_config.SettingsFileUnreadable):
-        rc_config.save_whitelist(str(drive), [], [])
+        rc_config.save_whitelist(str(drive), [])
     assert drive.read_text(encoding="utf-8") == "{not json"
 
 
@@ -87,7 +89,6 @@ def test_the_old_whitelist_moves_into_the_drive_file_and_texts_are_accepted(tmp_
     data = json.loads(drive.read_text(encoding="utf-8"))
     assert data["gvoice_number"] == GV and data["slack_email"] == "chan@example.com"
     assert {"value": PHONE, "label": "a"} in data["phones"]
-    assert MAIL in [e["value"] for e in data["emails"]]
     assert old.read_text(encoding="utf-8") == old_text          # the old file is left alone
     assert rc.email_handler.gvoice_number == GV
     assert rc.email_handler.is_sender_whitelisted(f"1{GV}.1{PHONE}.abcd@txt.voice.google.com")

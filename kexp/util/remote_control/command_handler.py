@@ -128,6 +128,6 @@ class CommandHandler:
             recipient=recipient,
         )
     
-    def add_to_whitelist(self, email_or_phone):
-        """Add an email address or phone number to the whitelist"""
-        return self.email_handler.add_to_whitelist(email_or_phone)
+    def add_to_whitelist(self, phone_number):
+        """Add a phone number to the whitelist. Returns False if it is not a phone number."""
+        return self.email_handler.add_to_whitelist(phone_number)

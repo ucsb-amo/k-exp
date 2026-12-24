@@ -1,6 +1,6 @@
 import imaplib
 import email
-from email.utils import parsedate_to_datetime
+from email.utils import getaddresses, parsedate_to_datetime
 import logging
 import re
 import time
@@ -13,9 +13,69 @@ logger = logging.getLogger(__name__)
 CHECK_EMAIL_INTERVAL = 10
 MAX_MESSAGE_AGE_SECONDS = 120
 
+# A text arrives as an email from 1<Google Voice number>.1<sender's phone>.<varies>@txt.voice.google.com
+TEXT_SENDER_PATTERN = re.compile(r'1(\d{10})\.1(\d{10})\.[^.@\s]+@txt\.voice\.google\.com', re.ASCII)
+
+# Name Gmail's receiving server gives itself in the Authentication-Results header it adds
+GMAIL_AUTHSERV_ID = "mx.google.com"
+# Domains Gmail may report the DMARC pass of a Google Voice message under (the sender's own
+# domain, or google.com, whose DMARC policy covers it)
+GOOGLE_VOICE_DMARC_DOMAINS = ("txt.voice.google.com", "google.com")
+
+
+def _strip_quotes_and_comments(value):
+    """Remove quoted strings and (nested) comments from a header value. Both can hold text the
+    sender chose. Returns None if a quote or a comment is not closed."""
+    out, depth, quoted, i = [], 0, False, 0
+    while i < len(value):
+        c = value[i]
+        if c == "\\" and (quoted or depth):
+            i += 2
+            continue
+        if quoted:
+            quoted = c != '"'
+        elif c == "(":
+            depth += 1
+        elif c == ")" and depth:
+            depth -= 1
+        elif not depth:
+            if c == '"':
+                quoted = True
+            else:
+                out.append(c)
+        i += 1
+    return None if quoted or depth else "".join(out)
+
+
+def is_verified_google_voice_message(msg):
+    """True if Gmail recorded that the From domain is genuine (DMARC pass for Google Voice).
+
+    Only the first Authentication-Results header counts: Gmail adds its own above everything the
+    sender wrote, so a copy inside a faked message sits lower. Anything missing, repeated or
+    unexpected is refused.
+    """
+    headers = msg.get_all("Authentication-Results") or []
+    if not headers:
+        return False
+    text = _strip_quotes_and_comments(str(headers[0]))
+    if text is None:
+        return False
+    server, *results = [part.split() for part in text.lower().split(";")]
+    if not server or server[0] != GMAIL_AUTHSERV_ID:
+        return False
+    dmarc = [r for r in results if r and r[0].startswith("dmarc=")]
+    if len(dmarc) != 1 or dmarc[0][0] != "dmarc=pass":
+        return False
+    domains = [t[len("header.from="):] for t in dmarc[0] if t.startswith("header.from=")]
+    return len(domains) == 1 and domains[0] in GOOGLE_VOICE_DMARC_DOMAINS
+
+
 class EmailHandler:
     """
-    Handles all email-related functionality including IMAP, SMTP, and email processing
+    Reads commands from the lab's Gmail inbox and sends notices and replies.
+
+    Commands are accepted from text messages only. Texts to the lab's Google Voice number arrive
+    in the inbox as emails from Google Voice; ordinary emails are refused, whoever sent them.
 
     The Google Voice number and the Slack channel address are not in this public repository:
     RemoteControl reads them from the settings file on the lab's Google Drive
@@ -23,14 +83,13 @@ class EmailHandler:
     """
 
     def __init__(self, process_commands_method, parse_commands_method,
-                  email_whitelist=None, phone_whitelist=None,
+                  phone_whitelist=None,
                   gvoice_number="", slack_email=""):
 
         self.process_commands = process_commands_method
         self.parse_commands = parse_commands_method
 
         self.email_address, self.email_password = _load_credentials()
-        self.whitelist = list(email_whitelist or [])
         self.phone_whitelist = list(phone_whitelist or [])
         self.gvoice_number = gvoice_number
         self.slack_channel = slack_email
@@ -41,7 +100,7 @@ class EmailHandler:
     def print_instructions(self):
         gv = self.gvoice_number
         gvnumber = f"{gv[:3]}-{gv[3:6]}-{gv[6:]}" if gv else "(no Google Voice number configured)"
-        logger.debug(f"Email check success. Send commands to {gvnumber} or to {self.email_address}.")
+        logger.debug(f"Email check success. Text commands to {gvnumber}.")
     
     def connect_to_email(self):
         """Connect to Gmail IMAP server"""
@@ -54,34 +113,24 @@ class EmailHandler:
             logger.error(f"Failed to connect to email server: {e}")
             return None
     
+    def get_text_sender(self, sender_email):
+        """Return the 10-digit phone a text came from, or None if the address is not that of a
+        text to the lab's Google Voice number (an ordinary email, for example)."""
+        match = TEXT_SENDER_PATTERN.fullmatch(sender_email.lower().strip())
+        if not match or not self.gvoice_number or match.group(1) != self.gvoice_number:
+            return None
+        return match.group(2)
+
     def is_sender_whitelisted(self, sender_email):
-        """Check if sender email is in the whitelist"""
-        sender_email = sender_email.lower().strip()
-        
-        # Special handling for Google Voice emails
-        if sender_email.endswith("@txt.voice.google.com"):
-            # Extract the first two parts (Google Voice number and phone number)
-            # Format: 1{gvoice_number}.1{phone_number}.{variable_part}@txt.voice.google.com
-            match = re.match(r'^(1\d{10}\.1\d{10})\.[^.]+@txt\.voice\.google\.com$', sender_email)
-            if match:
-                gvoice_prefix = match.group(1)
-                # Check if any whitelisted email starts with this prefix
-                for whitelisted_addr in self.whitelist:
-                    if whitelisted_addr.lower().startswith(gvoice_prefix.lower() + ".") and whitelisted_addr.lower().endswith("@txt.voice.google.com"):
-                        return True
-        
-        # Standard email check
-        return sender_email in [addr.lower() for addr in self.whitelist]
-    
-    def extract_sender_email(self, from_field):
-        """Extract email address from the From field"""
-        # Handle formats like "Name <email@domain.com>" or just "email@domain.com"
-        match = re.search(r'<([^>]+)>', from_field)
-        if match:
-            return match.group(1)
-        else:
-            return from_field.strip()
-    
+        """Check that the sender is a text from a whitelisted phone. Emails never are."""
+        phone = self.get_text_sender(sender_email)
+        return phone is not None and phone in self.phone_whitelist
+
+    def extract_sender_email(self, msg):
+        """Return the address in the From header, or "" unless there is exactly one."""
+        addresses = getaddresses([str(h) for h in msg.get_all('From', [])])
+        return addresses[0][1] if len(addresses) == 1 else ""
+
     def send_slack_notification(self, message, subject='K-Exp Control Notification', recipient=None):
         """
         Send a notification message to the Slack channel.
@@ -125,28 +174,31 @@ class EmailHandler:
     
     def process_email(self, msg):
         """
-        Process a single email message
-        
+        Run the commands in one inbox message, if it is a text from a whitelisted phone.
+
         Args:
             msg: Email message object
-            command_processor: Function that takes (commands, sender_email) and returns results
         """
         try:
             if self.is_message_stale(msg):
                 logger.debug("Ignoring stale message older than %ss", MAX_MESSAGE_AGE_SECONDS)
                 return
 
-            # Extract sender information
-            from_field = msg.get('From', '')
-            sender_email = self.extract_sender_email(from_field)
-
-            # Check if sender is whitelisted
-            if not self.is_sender_whitelisted(sender_email):
-                logger.warning(f"Email from non-whitelisted sender: {sender_email}")
+            sender_email = self.extract_sender_email(msg)
+            phone = self.get_text_sender(sender_email)
+            if phone is None:
+                logger.warning(f"Refused a message that is not a text to the lab's Google Voice "
+                               f"number (sender: {sender_email or 'unreadable'})")
                 return
-            else:
-                sender = self.log_whitelisted_sender(sender_email)
-            
+            if not self.is_sender_whitelisted(sender_email):
+                logger.warning(f"Refused a text from non-whitelisted phone: {phone}")
+                return
+            if not is_verified_google_voice_message(msg):
+                logger.warning(f"Refused a message that claims to be a text from {phone}: "
+                               f"Gmail did not confirm that Google Voice sent it")
+                return
+            logger.info(f"Received text from whitelisted phone: {phone}")
+
             # Extract email body
             body = self.extract_email_body(msg)
             
@@ -156,7 +208,7 @@ class EmailHandler:
                 logger.debug("No valid commands found in email")
                 return
             
-            self.process_commands(sender,commands)
+            self.process_commands(phone, commands)
             
         except Exception as e:
             logger.error(f"Error processing email: {e}")
@@ -180,22 +232,6 @@ class EmailHandler:
             logger.warning(f"Failed to parse message Date header '{date_header}': {e}; ignoring message")
             return True
         
-    def log_whitelisted_sender(self,sender_email):
-        if sender_email.endswith("@txt.voice.google.com"):
-            # Extract phone number from Google Voice email address
-            match = re.search(r'\.1(\d{10})\.', sender_email)
-            if match:
-                phone_number = match.group(1)
-                logger.info(f"Received text from whitelisted phone: {phone_number}")
-                sender = phone_number
-            else:
-                logger.info(f"Received text from whitelisted Google Voice email: {sender_email}")
-                sender = sender_email
-        else:
-            logger.info(f"Received email from whitelisted address: {sender_email}")
-            sender = sender_email
-        return sender
-    
     def check_emails(self):
         """
         Check for new emails and process them
@@ -233,71 +269,35 @@ class EmailHandler:
             except:
                 pass
     
-    def add_phone_to_whitelist(self, phone_number):
+    def add_to_whitelist(self, phone_number):
         """
-        Add a phone number to the whitelist and generate corresponding Google Voice email
-        
+        Add a phone number to the whitelist. Returns False if it is not a 10-digit number
+        (email addresses cannot send commands).
+
         Args:
-            phone_number (str): 10-digit phone number without delimiters
+            phone_number (str): 10-digit phone number; spaces, dashes and parentheses are ignored
         """
-        # Remove any delimiters and validate
-        clean_phone = re.sub(r'[^\d]', '', phone_number)
-        
-        if len(clean_phone) != 10:
-            logger.error(f"Invalid phone number: {phone_number}. Must be 10 digits.")
+        clean_phone = re.sub(r'[\s()-]', '', phone_number)
+        if not re.fullmatch(r'[0-9]{10}', clean_phone):
+            logger.error(f"Not added to the whitelist: {phone_number}. Must be a 10-digit phone number.")
             return False
-        
-        if clean_phone not in self.phone_whitelist:
-            # Kept even without a Google Voice number, so saving the whitelist never drops it
-            self.phone_whitelist.append(clean_phone)
 
-            if not self.gvoice_number:
-                logger.error(f"No Google Voice number in the Remote Control settings file: "
-                             f"texts from {clean_phone} will be refused until it is set.")
-                return True
-
-            # Generate and add Google Voice email (note: third part may vary, but whitelist check handles this)
-            google_voice_email = f"1{self.gvoice_number}.1{clean_phone}.placeholder@txt.voice.google.com"
-            if google_voice_email not in self.whitelist:
-                self.whitelist.append(google_voice_email)
-                logger.info(f"Added phone {clean_phone} to whitelist")
-            else:
-                logger.info(f"Phone {clean_phone} added to whitelist (Google Voice email already existed)")
-            
-            return True
-        else:
+        if clean_phone in self.phone_whitelist:
             logger.info(f"Phone number {clean_phone} already in whitelist")
             return True
-    
-    def add_to_whitelist(self, email_or_phone):
-        """
-        Add an email address or phone number to the whitelist
-        
-        Args:
-            email_or_phone (str): Email address or 10-digit phone number
-        """
-        # Check if it's a phone number (only digits, 10 characters)
-        clean_input = re.sub(r'[^\d]', '', email_or_phone)
-        if len(clean_input) == 10 and clean_input == email_or_phone.replace('-', '').replace('(', '').replace(')', '').replace(' ', ''):
-            # It's a phone number
-            return self.add_phone_to_whitelist(email_or_phone)
+
+        # Kept even without a Google Voice number, so saving the whitelist never drops it
+        self.phone_whitelist.append(clean_phone)
+        if self.gvoice_number:
+            logger.info(f"Added phone {clean_phone} to whitelist")
         else:
-            # It's an email address
-            if email_or_phone.lower() not in [addr.lower() for addr in self.whitelist]:
-                self.whitelist.append(email_or_phone)
-                logger.info(f"Added {email_or_phone} to email whitelist")
-                return True
-            else:
-                logger.info(f"{email_or_phone} already in email whitelist")
-                return True
-    
+            logger.error(f"No Google Voice number in the Remote Control settings file: "
+                         f"texts from {clean_phone} will be refused until it is set.")
+        return True
+
     def get_phone_whitelist(self):
         """Return the current phone number whitelist"""
         return self.phone_whitelist.copy()
-    
-    def get_email_whitelist(self):
-        """Return the current email whitelist"""
-        return self.whitelist.copy()
     
     def should_ignore_command(self, command, value):
         """
