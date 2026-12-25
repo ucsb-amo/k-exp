@@ -58,7 +58,6 @@ SERVER_PLACEMENT: dict[str, dict] = {
     "pdxc":             {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "tpi":              {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "powermeter":       {"placement": "tab",  "dock_area": "right", "tab_group": "diag"},
-    "remote_control":   {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "ethernet_relay":   {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "_running_servers": {"placement": "dock", "dock_area": "right"},
     "monitor":          {"placement": "tab",  "dock_area": "bottom", "tab_group": "bottom"},
@@ -78,7 +77,6 @@ CLIENT_PLACEMENT: dict[str, dict] = {
     "raman_intensity": {"placement": "tab", "dock_area": "right", "tab_group": "lock"},
     "diagnostic_viewer": {"placement": "dock", "dock_area": "right"},
     "ethernet_relay": {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
-    "remote_control": {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "keysight":       {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "tpi":            {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
     "powermeter":     {"placement": "tab",  "dock_area": "right", "tab_group": "control"},
@@ -121,7 +119,6 @@ AUTO_LAYOUT_HINTS: dict[str, dict] = {
     "pdxc":              {"tier": "rare",     "family": "control",   "min": (320, 240),  "pref": (420, 320)},
     "tpi":               {"tier": "rare",     "family": "control",   "min": (400, 300),  "pref": (520, 400)},
     "powermeter":        {"tier": "rare",     "family": "diag",      "min": (620, 400),  "pref": (1000, 560)},
-    "remote_control":    {"tier": "rare",     "family": "control",   "min": (300, 200),  "pref": (400, 300)},
     "ethernet_relay":    {"tier": "rare",     "family": "control",   "min": (300, 200),  "pref": (380, 280)},
 }
 
@@ -134,7 +131,7 @@ AUTO_LAYOUT_HINTS: dict[str, dict] = {
 #              that enlarges an earlier stack lists that stack's panels again.
 # Panels not shown (or not in this dashboard) are skipped.
 # Interlock is in no stack: its state stays on screen.
-_CONTROL_STACK = ["ethernet_relay", "remote_control", "_running_servers"]
+_CONTROL_STACK = ["ethernet_relay", "_running_servers"]
 AUTO_LAYOUT_STACKS: list[dict] = [
     {"stack": ["precilaser", "als"],                                    "when": "always"},
     {"stack": ["raman_intensity", "raman_fp_lock"],                     "when": "always"},
