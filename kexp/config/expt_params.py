@@ -139,7 +139,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_mot_load_total = 0.7 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
         # self.t_mot_load_total = 0.58669 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
         # self.t_mot_load_total = 0.48 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # 2.9 s BEC
-        self.t_mot_load_total = 0.35 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK
+        # self.t_mot_load_total = 0.35 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK
+        self.t_mot_load_total = 0.33 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
         # self.t_mot_load_min = 0.1  # 2.9 s BEC
         self.t_mot_load_min = 0.08 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         
@@ -159,7 +160,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_lightsheet_rampdown = 0.5 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # self.t_hf_lightsheet_rampdown = 0.35 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
         # self.t_hf_lightsheet_rampdown = 0.46785 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
-        self.t_hf_lightsheet_rampdown = 0.14 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
+        # self.t_hf_lightsheet_rampdown = 0.14 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
+        self.t_hf_lightsheet_rampdown = 0.16 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
         self.t_hf_lightsheet_rampdown2 = .74
         self.t_lf_lightsheet_rampdown2 = .02
         # self.t_lightsheet_rampdown3 = 200.e-3
