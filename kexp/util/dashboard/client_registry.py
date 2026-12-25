@@ -1,6 +1,6 @@
 """Client registry: declares every panel that the client dashboard shows.
 
-Client panels are non-server tools (ethernet relay, remote control, etc.)
+Client panels are non-server tools (ethernet relay, etc.)
 plus *client-side* views of the headless servers running on the lab PC
 (ALS, Precilaser, Bristol wavemeter, Basler cameras, magnetometer,
 interlock).  All panels are listed so the user can show/hide them from
@@ -48,16 +48,6 @@ CLIENT_SPECS: list[ClientSpec] = [
         # built at startup, also behind another tab: its tab flashes red while
         # the magnets are inhibited
         realize_eagerly=True,
-        default_dock_area="right",
-        default_placement="tab",
-        tab_group="control",
-    ),
-    ClientSpec(
-        id="remote_control",
-        label="Remote Control",
-        icon="📡",
-        body_factory=_lazy_panel("kexp.util.guis.remote_control_panel", "RemoteControlPanel"),
-        warm_imports=["kexp.util.remote_control.remote_control_gui"],
         default_dock_area="right",
         default_placement="tab",
         tab_group="control",
