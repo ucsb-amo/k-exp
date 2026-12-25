@@ -3,15 +3,13 @@ from artiq.experiment import delay, delay_mu, parallel, sequential
 from artiq.language.core import now_mu, at_mu
 
 from waxx.control.raman_beams import RamanBeamPair
-from waxx.control.artiq.ramp_math import exponential_coeffs
-from waxx.control.painted_beam import DAC_PRIMARY, DAC_SECONDARY
+from waxx.control.painted_beam import DAC_PRIMARY
 
 from kexp.config.dds_id import dds_frame
 from kexp.config.ttl_id import ttl_frame
 from kexp.config.dac_id import dac_frame
 from kexp.config.expt_params import ExptParams
 from kexp.control.big_coil import igbt_magnet, hbridge_magnet
-from kexp.calibrations.magnets import compute_pid_overhead
 from kexp.control.awg_tweezer import tweezer
 from kexp.control.painted_lightsheet import lightsheet
 
@@ -23,6 +21,7 @@ dv = 100.
 dvlist = np.linspace(1.,1.,5)
 
 DT_OVERLAP = 0.5e-3  # step of Cooling.lightsheet_evap_and_tweezer_load
+T_SERVO_LEAD = 10.e-6    # the coil PID set point is written this long before the PID goes on
 
 # Soft outer coil ramp of prepare_hf_tweezers: 0 -> 165 A in 45 ms, 15 ms flat, then to
 # i_hf_lightsheet_evap1_current in 15 ms. Peaks at most 199.3 A (105151, 105153, 105156); the 50 ms ramp peaked up to 214.6 A (105142, limit 210 A).
@@ -103,10 +102,11 @@ class Cooling():
         over to the tweezer in two steps, and the coil PID comes on and walks to i_hf_raman inside evap 2;
         t_hf_raman_field_ramp is used only when that walk is not possible.
         """
-        # the walk inside evap 2 needs the PID, evap 2 itself (long enough) and its usual painting law
+        # the walk inside evap 2 needs the PID, two steps or more, evap 2 itself (long enough) and its usual painting law
         walk_in_evap2 = magnet_PID and do_tweezer_evap_2 \
             and self.p.do_hold_painting_hf_tweezer_evap2 != 1. \
-            and self.p.t_hf_tweezer_1064_rampdown2 >= self.p.t_hf_servo_before_evap2_end
+            and self.p.t_hf_tweezer_1064_rampdown2 >= self.p.t_hf_servo_before_evap2_end \
+            and self.p.t_hf_servo_before_evap2_end >= 2 * self.p.t_hf_tweezer_1064_rampdown2 / self.p.n_tweezer_ramp_steps
 
         if squeeze:
             ramp_down_painting = True
@@ -211,58 +211,39 @@ class Cooling():
             self.ttl.pd_scope_trig.pulse(1.e-6)
             self.tweezer_squeeze(cubic_ramp_squeeze)
 
-    @kernel(flags={"fast-math"})
+    @kernel
     def lightsheet_evap_and_tweezer_load(self):
-        """hf lightsheet evap 1 and the tweezer load ramp in one loop (one latch per 0.5 ms step): the tweezer
-        ramp starts t_hf_tweezer_sheet_overlap before the lightsheet ramp ends. Same curves as the two
-        exponential_ramp calls in prepare_hf_tweezers (105033, 105040). Then the field steps to the load current.
-        The soft outer coil ramp (T_OUTER_SOFT_*) ends in here."""
-        i_hi = self.p.i_hf_lightsheet_evap1_current
-        j0 = int((T_OUTER_SOFT_1 + T_OUTER_SOFT_FLAT - T_OUTER_SOFT_SERIAL) / DT_OVERLAP + .5)
-        j1 = j0 + int(T_OUTER_SOFT_2 / DT_OVERLAP + .5)
-        ts = self.p.t_hf_lightsheet_rampdown
-        tw = self.p.t_hf_tweezer_1064_ramp
-        ns = int(ts / DT_OVERLAP + .5)
-        nw = int(tw / DT_OVERLAP + .5)
-        n0 = ns - int(self.p.t_hf_tweezer_sheet_overlap / DT_OVERLAP + .5)
-        if n0 < 0:
-            n0 = 0
-        ve_s = self.p.v_pd_hf_lightsheet_rampdown_end
-        ve_t = self.p.v_pd_hf_tweezer_1064_ramp_end
-        a_s, k_s, E_s = exponential_coeffs(ts, self.p.v_pd_lightsheet_rampup_end, ve_s, ns,
-                                           ts / self.p.n_lightsheet_evap1_decay_coeff)
-        a_t, k_t, E_t = exponential_coeffs(tw, 0., ve_t, nw, -tw / 3.)
-        e_s = 1.
-        e_t = 1.
-        n = n0 + nw
-        if n < ns:
-            n = ns
-        if n < j1:
-            n = j1      # the coil ramp always finishes
-        self.lightsheet.painting_off()
-        self.lightsheet.pid_dac.set(v=self.p.v_pd_lightsheet_rampup_end)
+        """hf lightsheet evap 1 with the end of the soft outer coil ramp (T_OUTER_SOFT_*) and, from
+        t_hf_tweezer_sheet_overlap before its end, the tweezer load ramp (105033, 105040). Then the field steps to the
+        load current."""
+        t_sheet = self.p.t_hf_lightsheet_rampdown
+        t_tweezer = self.p.t_hf_tweezer_1064_ramp
+        t_tweezer_start = max(t_sheet - self.p.t_hf_tweezer_sheet_overlap, 0.)
+        t_coil_start = T_OUTER_SOFT_1 + T_OUTER_SOFT_FLAT - T_OUTER_SOFT_SERIAL
+        n_coil = int(T_OUTER_SOFT_2 / DT_OVERLAP + .5)
+
         self.tweezer.on()
-        self.tweezer._ramp_begin(0., True, DAC_PRIMARY, np.int64(0))
-        dt_mu = self.core.seconds_to_mu(DT_OVERLAP)
-        t_mu = now_mu()
-        for i in range(n):
-            at_mu(t_mu)
-            if i < ns:
-                self.lightsheet._set_pd(ve_s + a_s * (e_s - E_s), DAC_PRIMARY)
-                e_s *= k_s
-            if i >= n0 and i < n0 + nw:
-                self.tweezer._write_step(ve_t + a_t * (e_t - E_t), True, ve_t,
-                                         self.p.v_hf_tweezer_paint_amp_max, False, DAC_PRIMARY)
-                e_t *= k_t
-            else:
-                self.lightsheet._load_pd(DAC_PRIMARY)
-            if i >= j0 and i < j1:
-                at_mu(t_mu + dt_mu // 2)
-                self.outer_coil.set_supply(I_OUTER_SOFT + (i_hi - I_OUTER_SOFT) * (i + 1. - j0) / (j1 - j0))
-            t_mu += dt_mu
-        at_mu(t_mu)
-        self.lightsheet._ramp_end(ve_s, DAC_PRIMARY)
-        self.tweezer._ramp_end(ve_t, DAC_PRIMARY)
+        self.tweezer.set_power(0.)      # on() puts back the last set point
+        with self.dac.record():
+            with parallel:
+                self.lightsheet.exponential_ramp(t=t_sheet,
+                                     v_start=self.p.v_pd_lightsheet_rampup_end,
+                                     v_end=self.p.v_pd_hf_lightsheet_rampdown_end,
+                                     n_steps=int(t_sheet / DT_OVERLAP + .5))
+                with sequential:
+                    delay(DT_OVERLAP + t_tweezer_start)     # the lightsheet ramp waits one step before it starts
+                    self.tweezer.exponential_ramp(t=t_tweezer,
+                                      v_start=0.,
+                                      v_end=self.p.v_pd_hf_tweezer_1064_ramp_end,
+                                      n_steps=int(t_tweezer / DT_OVERLAP + .5),
+                                      paint=True,keep_trap_frequency_constant=False,
+                                      tau=-t_tweezer/3)
+                with sequential:
+                    delay(DT_OVERLAP + t_coil_start - DT_OVERLAP/2)     # between two steps of the others
+                    self.outer_coil.ramp_supply(t=T_OUTER_SOFT_2 + DT_OVERLAP,
+                                         i_end=self.p.i_hf_lightsheet_evap1_current,
+                                         n_steps=n_coil + 1, t_analog_delay=0.)
+        self.dac.play()
         self.outer_coil.ramp_supply(t=self.p.t_hf_tweezer_field_ramp,
                              i_end=self.p.i_hf_tweezer_load_current)
 
@@ -299,51 +280,33 @@ class Cooling():
         self.lightsheet._ramp_end(0., DAC_PRIMARY)
         self.lightsheet.off()
 
-    @kernel(flags={"fast-math"})
+    @kernel
     def tweezer_evap_2_with_field_walk(self, v_start):
-        """Tweezer evap 2 as tweezer.exponential_ramp makes it (same steps, tau = t/3, low power), with the
-        coil PID switched on t_hf_servo_before_evap2_end before its end and set point and supply walked to i_hf_raman
-        in t_hf_servo_walk (105132, 105135). Ends with the PID on and the overhead of start_pid."""
+        """Tweezer evap 2 with the coil PID switched on t_hf_servo_before_evap2_end before its end, then set point and
+        supply walked to i_hf_raman in t_hf_servo_walk (105132, 105135). Ends with the PID on and the overhead of
+        start_pid."""
         t = self.p.t_hf_tweezer_1064_rampdown2
-        n = self.p.n_tweezer_ramp_steps
-        dt = t / n
-        v_end = self.p.v_pd_hf_tweezer_1064_rampdown2_end
-        v_max = tweezer_vpd1_to_vpd2(self.p.v_pd_hf_tweezer_1064_ramp_end)
-        self.tweezer.paint_amp_exponent = self.p.paint_amp_exponent_hf_tweezer
-        a, k, e_end = exponential_coeffs(t, v_start, v_end, n, t / 3.)
-        e = 1.
-        i0 = n - int(self.p.t_hf_servo_before_evap2_end / dt + .5)
-        if i0 < 0:
-            i0 = 0
-        nw = int(self.p.t_hf_servo_walk / dt + .5)
-        if nw < 1:
-            nw = 1
-        if nw > n - 1 - i0:
-            nw = n - 1 - i0
-        ia = self.outer_coil.i_supply
-        ib = self.p.i_hf_raman
-        ib_supply = ib + compute_pid_overhead(ib)
-        dt_mu = self.core.seconds_to_mu(dt)
-        self.tweezer._ramp_begin(v_start, True, DAC_SECONDARY, dt_mu)
-        t_mu = now_mu()
-        for i in range(n):
-            at_mu(t_mu)
-            self.tweezer._write_step(v_end + a * (e - e_end), True, v_max,
-                                     self.p.v_hf_tweezer_paint_amp_max, True, DAC_SECONDARY)
-            e *= k
-            if i == i0:
-                at_mu(t_mu + dt_mu // 2)
-                self.outer_coil.set_pid(ia)
-                self.outer_coil.pid_ttl.on()
-                self.outer_coil.pid_on = True
-            elif i > i0 and i <= i0 + nw:
-                at_mu(t_mu + dt_mu // 2)
-                x = (i - i0) / float(nw)
-                self.outer_coil.set_pid(ia + (ib - ia) * x)
-                self.outer_coil.set_supply(ia + (ib_supply - ia) * x)
-            t_mu += dt_mu
-        at_mu(t_mu)
-        self.tweezer._ramp_end(v_end, DAC_SECONDARY)
+        dt = t / self.p.n_tweezer_ramp_steps
+        t_servo_on = t - self.p.t_hf_servo_before_evap2_end + dt/2      # between two steps of the tweezer
+        t_walk = min(self.p.t_hf_servo_walk, self.p.t_hf_servo_before_evap2_end - dt)
+        t_servo_on_mu = now_mu() + self.core.seconds_to_mu(t_servo_on)
+        with self.dac.record():
+            with parallel:
+                self.tweezer.exponential_ramp(t=t,
+                                  v_start=v_start,
+                                  v_end=self.p.v_pd_hf_tweezer_1064_rampdown2_end,
+                                  paint=True,keep_trap_frequency_constant=True,low_power=True,
+                                  paint_exponent=self.p.paint_amp_exponent_hf_tweezer)
+                with sequential:
+                    delay(t_servo_on - T_SERVO_LEAD)
+                    self.outer_coil.set_pid(self.outer_coil.i_supply)
+                    at_mu(t_servo_on_mu)
+                    self.outer_coil.ramp_pid_and_supply(t_walk, i_end=self.p.i_hf_raman,
+                                                        n_steps=max(int(t_walk / dt + .5), 1))
+        self.dac.play_until(t_servo_on_mu)
+        self.outer_coil.pid_ttl.on()
+        self.outer_coil.pid_on = True
+        self.dac.play()
 
     @kernel
     def ramp_down_painting(self):

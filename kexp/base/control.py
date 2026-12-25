@@ -163,6 +163,9 @@ class Control():
         if trust_cached_state and self.outer_coil.cached_off():
             self.outer_coil.off_from_off()
         else:
+            if self.dac.dac_device.not_played:       # i_supply and i_pid are recorded values the coil never got: go to 0 A
+                self.outer_coil.i_pid = 0.
+                self.dac.dac_device.not_played = False
             # not to the servo current of an earlier shot, as off() below
             self.outer_coil.stop_pid(min(self.outer_coil.i_pid, self.outer_coil.i_supply))
             delay(50.e-3)

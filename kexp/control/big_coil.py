@@ -1,4 +1,5 @@
 from artiq.experiment import kernel, delay, parallel, portable, TFloat, TBool
+from artiq.language.core import now_mu, at_mu
 import numpy as np
 
 from waxx.control.artiq.DAC_CH import DAC_CH
@@ -206,6 +207,28 @@ class igbt_magnet():
         v_end = self.current_to_pid_vdac(i_end)
         self.pid_dac.linear_ramp(t,v_start,v_end,n_steps)
         self.i_pid = i_end
+
+    @kernel(flags={"fast-math"})
+    def ramp_pid_and_supply(self, t, i_end, n_steps):
+        """With the PID on: set point and supply go linearly from the present set point to i_end in n_steps,
+        the supply to i_end plus the overhead of start_pid.
+
+        Args:
+            t (float): The time of the ramp.
+            i_end (float): The PID current at the end of the ramp.
+            n_steps (int): The number of steps. The first comes after t / n_steps.
+        """
+        i_start = self.i_pid
+        i_start_supply = self.i_supply
+        i_end_supply = i_end + compute_pid_overhead(i_end)
+        dt_mu = self.pid_dac.dac_device.core.seconds_to_mu(t / n_steps)
+        t_mu = now_mu()
+        for j in range(n_steps):
+            t_mu += dt_mu
+            at_mu(t_mu)
+            x = (j + 1) / float(n_steps)
+            self.set_pid(i_start + (i_end - i_start) * x)
+            self.set_supply(i_start_supply + (i_end_supply - i_start_supply) * x)
 
     @kernel
     def start_pid(self, i_pid=dv, overhead=True, i_overhead=dv):

@@ -581,7 +581,7 @@ device_db["ttl_zotino0_clr"] = {
 }
 device_db["zotino0"] = {
     "type": "local",
-    "module": "artiq.coredevice.zotino",
+    "module": "waxx.control.artiq.zotino",
     "class": "Zotino",
     "arguments": {
         "spi_device": "spi_zotino0",

@@ -116,6 +116,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
             v_awg_am = self.params.v_hf_tweezer_paint_amp_max
 
         self.pid1_dac.set(v=.0)
+        self.pid2_enable_ttl.off()
         delay(300.e-6)
         self.ao2_dds.on()
 
