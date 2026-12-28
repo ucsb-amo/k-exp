@@ -370,7 +370,8 @@ class ExptParams(ExptParamsWaxx):
         # self.v_yshim_current_gm = 2.4 # 22 Dec 2026
         self.v_yshim_current_gm = 2.2184 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
         # self.v_zshim_current_gm = 0.8
-        self.v_zshim_current_gm = 0.9161 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        # self.v_zshim_current_gm = 0.9161 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
+        self.v_zshim_current_gm = 0.8861 #105399, 2026-12-24  # best z shim moved after 105387, about +10 % atoms, user OK
 
         # self.detune_d1_c_gm = 7.5 # 7.37F
         self.detune_d1_c_gm = 8.0068 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
