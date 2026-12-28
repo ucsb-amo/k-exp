@@ -174,6 +174,9 @@ class igbt_magnet():
         v_start = self.current_to_supply_vdac(i_start)
         v_end = self.current_to_supply_vdac(i_end)
 
+        # Until the ramp is done the cache holds its lower end: if the ramp fails part-way,
+        # reset_coils sets the supply to this current, never back up to where the ramp began.
+        self.i_supply = min(i_start, i_end)
         self.i_control_dac.linear_ramp(t,v_start,v_end,n_steps)
         delay(t_analog_delay)
         self.i_supply = i_end
@@ -205,6 +208,7 @@ class igbt_magnet():
             i_end = 0.
         v_start = self.current_to_pid_vdac(i_start)
         v_end = self.current_to_pid_vdac(i_end)
+        self.i_pid = min(i_start, i_end)    # until the ramp is done, as in ramp_supply
         self.pid_dac.linear_ramp(t,v_start,v_end,n_steps)
         self.i_pid = i_end
 
