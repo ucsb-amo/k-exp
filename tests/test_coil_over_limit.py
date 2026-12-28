@@ -58,6 +58,16 @@ class FakeCore:
 
 class FakeZotino:
     """Records (time, channel, volts); raises `exc` instead of write number `fail_at`."""
+    # marks of Zotino.overlap(): nothing to do here
+    def ramp_begin(self):
+        pass
+
+    def ramp_end(self):
+        pass
+
+    def not_in_overlap(self):
+        pass
+
     def __init__(self, core, timeline):
         self.core, self.timeline = core, timeline
         self.writes, self.fail_at, self.exc = [], None, RTIOUnderflow

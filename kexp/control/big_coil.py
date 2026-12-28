@@ -74,7 +74,7 @@ class igbt_magnet():
 
     @kernel
     def snap_off(self,discharge_igbt=False,load_dac=True):
-
+        self.i_control_dac.dac_device.not_in_overlap()
         self.igbt_ttl.off()
         self.set_supply(i_supply=0.,load_dac=False)
         self.set_voltage(v_supply=0.,load_dac=False)
@@ -203,9 +203,11 @@ class igbt_magnet():
         # Until the ramp is done the cache holds its lower end: if the ramp fails part-way,
         # reset_coils sets the supply to this current, never back up to where the ramp began.
         self.i_supply = min(i_start, i_end)
+        self.i_control_dac.dac_device.ramp_begin()
         self.i_control_dac.linear_ramp(t,v_start,v_end,n_steps)
         delay(t_analog_delay)
         self.i_supply = i_end
+        self.i_control_dac.dac_device.ramp_end()
 
     @kernel(flags={"fast-math"})
     def ramp_pid(self,t,i_start=dv,i_end=0.,n_steps=di):
@@ -249,6 +251,7 @@ class igbt_magnet():
             i_end (float): The PID current at the end of the ramp.
             n_steps (int): The number of steps. The first comes after t / n_steps.
         """
+        self.i_control_dac.dac_device.ramp_begin()
         i_start = self.i_pid
         i_start_supply = self.i_supply
         i_end_supply = i_end + compute_pid_overhead(i_end)
@@ -264,6 +267,7 @@ class igbt_magnet():
             x = (j + 1) / float(n_steps)
             self.set_pid(i_start + (i_end - i_start) * x)
             self.set_supply(i_start_supply + (i_end_supply - i_start_supply) * x)
+        self.i_control_dac.dac_device.ramp_end()
 
     @kernel
     def start_pid(self, i_pid=dv, overhead=True, i_overhead=dv):
@@ -285,6 +289,7 @@ class igbt_magnet():
         ##what that gain is/be able to set it
         ##
 
+        self.i_control_dac.dac_device.not_in_overlap()
         if i_pid == dv:
             i_pid = self.i_supply
         
@@ -319,6 +324,7 @@ class igbt_magnet():
             i_supply (float, optional): The desired current in A. Defaults to the
             current pid current set point.
         """        
+        self.i_control_dac.dac_device.not_in_overlap()
         if i_supply == dv:
             i_supply = self.i_pid
         self.set_supply(i_supply)
@@ -331,6 +337,7 @@ class igbt_magnet():
     def rampdown(self,t_rampdown=50.e-3):
         """Ramps the coils to off from the current set point.
         """       
+        self.i_control_dac.dac_device.not_in_overlap()
         self.pid_ttl.off()
         self.pid_on = False
         self.ramp_supply(t=t_rampdown,
@@ -345,6 +352,7 @@ class igbt_magnet():
         """Closes the coil contacts, makes sure the set points are zero, and
         waits for any charge to dissipate.
         """        
+        self.i_control_dac.dac_device.not_in_overlap()
         self.on()
         self.set_supply(0.)
         self.set_voltage(0.)
@@ -354,6 +362,7 @@ class igbt_magnet():
 
     @kernel
     def off(self):
+        self.i_control_dac.dac_device.not_in_overlap()
         self.ramp_supply(t=10.e-3,
                         i_end=min(self.i_pid, self.i_supply))
         self.rampdown()
@@ -379,6 +388,7 @@ class igbt_magnet():
         set point and discharge() is waited, then discharge() exactly as in
         off(). What it leaves out is stop_pid and off()'s two ramps, which go
         from 0 A to 0 A here (~150 ms)."""
+        self.i_control_dac.dac_device.not_in_overlap()
         self.pid_ttl.off()
         self.pid_on = False
         self.set_supply(0.)

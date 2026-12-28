@@ -238,26 +238,22 @@ class Cooling():
 
         self.tweezer.on()
         self.tweezer.set_power(0.)      # on() puts back the last set point
-        with self.dac.record():
-            with parallel:
-                self.lightsheet.exponential_ramp(t=t_sheet,
-                                     v_start=self.p.v_pd_lightsheet_rampup_end,
-                                     v_end=self.p.v_pd_hf_lightsheet_rampdown_end,
-                                     n_steps=int(t_sheet / DT_OVERLAP + .5))
-                with sequential:
-                    delay(DT_OVERLAP + t_tweezer_start)     # the lightsheet ramp waits one step before it starts
-                    self.tweezer.exponential_ramp(t=t_tweezer,
-                                      v_start=0.,
-                                      v_end=self.p.v_pd_hf_tweezer_1064_ramp_end,
-                                      n_steps=int(t_tweezer / DT_OVERLAP + .5),
-                                      paint=True,keep_trap_frequency_constant=False,
-                                      tau=-t_tweezer/3)
-                with sequential:
-                    delay(DT_OVERLAP + t_coil_start - DT_OVERLAP/2)     # between two steps of the others
-                    self.outer_coil.ramp_supply(t=T_OUTER_SOFT_2 + DT_OVERLAP,
-                                         i_end=self.p.i_hf_lightsheet_evap1_current,
-                                         n_steps=n_coil + 1, t_analog_delay=0.)
-        self.dac.play()
+        with self.dac.overlap():
+            self.lightsheet.exponential_ramp(t=t_sheet,
+                                 v_start=self.p.v_pd_lightsheet_rampup_end,
+                                 v_end=self.p.v_pd_hf_lightsheet_rampdown_end,
+                                 n_steps=int(t_sheet / DT_OVERLAP + .5))
+            delay(DT_OVERLAP/2 + t_coil_start)      # one step for the lightsheet ramp's own wait, less half a step
+            self.outer_coil.ramp_supply(t=T_OUTER_SOFT_2 + DT_OVERLAP,
+                                 i_end=self.p.i_hf_lightsheet_evap1_current,
+                                 n_steps=n_coil + 1, t_analog_delay=0.)
+            delay(DT_OVERLAP/2 + t_tweezer_start - t_coil_start)
+            self.tweezer.exponential_ramp(t=t_tweezer,
+                              v_start=0.,
+                              v_end=self.p.v_pd_hf_tweezer_1064_ramp_end,
+                              n_steps=int(t_tweezer / DT_OVERLAP + .5),
+                              paint=True,keep_trap_frequency_constant=False,
+                              tau=-t_tweezer/3)
         self.outer_coil.ramp_supply(t=self.p.t_hf_tweezer_field_ramp,
                              i_end=self.p.i_hf_tweezer_load_current,
                              t_analog_delay=self.p.t_hf_field_step_wait)
@@ -270,24 +266,22 @@ class Cooling():
         if n < 6:
             n = 6       # as in lightsheet_hand_over
         t_start = max(n * DT_OVERLAP - self.p.t_hf_tweezer_evap1_overlap, 0.)
-        with self.dac.record():
-            with parallel:
-                self.lightsheet_hand_over()
-                with sequential:
-                    delay(t_start + DT_OVERLAP/2)       # between two steps of the lightsheet
-                    self.tweezer.exponential_ramp(t=self.p.t_hf_tweezer_1064_rampdown,
-                                      v_start=self.p.v_pd_hf_tweezer_1064_ramp_end,
-                                      v_end=self.p.v_pd_hf_tweezer_1064_rampdown_end,
-                                      paint=True,keep_trap_frequency_constant=True,
-                                      paint_exponent=self.p.paint_amp_exponent_hf_tweezer,
-                                      tau=self.p.t_hf_tweezer_1064_rampdown * self.p.fraction_tau_hf_tweezer_evap1)
-        self.dac.play()
+        with self.dac.overlap():
+            self.lightsheet_hand_over()
+            delay(t_start + DT_OVERLAP/2)       # between two steps of the lightsheet
+            self.tweezer.exponential_ramp(t=self.p.t_hf_tweezer_1064_rampdown,
+                              v_start=self.p.v_pd_hf_tweezer_1064_ramp_end,
+                              v_end=self.p.v_pd_hf_tweezer_1064_rampdown_end,
+                              paint=True,keep_trap_frequency_constant=True,
+                              paint_exponent=self.p.paint_amp_exponent_hf_tweezer,
+                              tau=self.p.t_hf_tweezer_1064_rampdown * self.p.fraction_tau_hf_tweezer_evap1)
 
     @kernel(flags={"fast-math"})
     def lightsheet_hand_over(self):
         """Lightsheet off in two steps with the tweezer at full power: exponentially to
         v_pd_hf_sheet_handover_knee in t_hf_sheet_handover_knee, then linearly to 0. Total t_hf_sheet_hold +
         t_lightsheet_rampdown3 (105141: more atoms than holding the sheet and then ramping it off)."""
+        self.dac.dac_device.ramp_begin()
         n = int(self.p.t_hf_sheet_hold / DT_OVERLAP + .5) + int(self.p.t_lightsheet_rampdown3 / DT_OVERLAP + .5)
         if n < 6:
             n = 6
@@ -315,6 +309,7 @@ class Cooling():
         at_mu(t_mu)
         self.lightsheet._ramp_end(0., DAC_PRIMARY)
         self.lightsheet.off()
+        self.dac.dac_device.ramp_end()
 
     @kernel
     def tweezer_evap_2_with_field_walk(self, v_start):
@@ -361,6 +356,7 @@ class Cooling():
 
     @kernel
     def tweezer_squeeze(self, cubic_ramp=False, do_paint=True):
+        self.dac.dac_device.ramp_begin()
         self.tweezer.ramp(t=self.p.t_tweezer_squeezer_ramp_1,
                           v_start=self.p.v_pd_hf_tweezer_1064_rampdown2_end,
                           v_end=self.p.v_pd_tweezer_squeeze_rampup_handoff_lp,
@@ -374,6 +370,7 @@ class Cooling():
                           paint=do_paint, v_awg_am_max=self.p.v_tweezer_paint_rampdown_end1,
                           keep_trap_frequency_constant=False,
                           cubic_ramp=cubic_ramp)
+        self.dac.dac_device.ramp_end()
 
     @kernel
     def prepare_lf_tweezers(self):
