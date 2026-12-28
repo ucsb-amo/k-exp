@@ -37,6 +37,10 @@ T_OPX_TRIGGER_PULSE = 1.e-6
 # Failed magnetometer reads in a row before a run stops reading it.
 MAGNETOMETER_MAX_FAILS = 4
 
+# params that are coil currents (A), by the start of their names; for Control.check_coil_currents
+INNER_CURRENT_KEYS = ("i_mot", "i_cmot", "i_magtrap")
+OUTER_CURRENT_KEYS = ("i_hf_", "i_lf_", "i_spin_mixture", "i_non_inter", "i_forced_evap", "i_feshbach", "i_outer_coil")
+
 class Control():
     # set by reset_coils (end of the outer coil's discharge, RTIO mu); a class
     # default so the kernel attribute exists before the first reset
@@ -45,6 +49,7 @@ class Control():
     _outer_coil_down = False
     _t_outer_coil_down_mu = np.int64(0)
     _mot_on_in_coil_reset = False
+    _coil_check_failed = False      # check_coil_currents could not check (host only)
 
     def __init__(self):
         # just to get syntax highlighting, placeholders
@@ -121,6 +126,40 @@ class Control():
         self.tweezer.pid1_int_hold_zero.on()
         # PID2 AO on at the start of every shot (left alone if PID2 is enabled)
         self.tweezer.keep_ao2_on()
+
+    def check_coil_currents(self):
+        """Raises ValueError when a coil current among the params (names as in OUTER_CURRENT_KEYS and INNER_CURRENT_KEYS or
+        i_..._current, scanned values included) is above what its supply's DAC channel can be set to. Base calls it in
+        finish_prepare (before any run id) and before every shot, for derived values and the Adjust panel. A current
+        with another name, or written as a number in the sequence, is only seen by the coil itself
+        (igbt_magnet._refuse_current). So is everything if the check itself fails: that must not stop a run."""
+        try:
+            problem = self._find_high_current()
+        except Exception as e:
+            problem = ""
+            if not self._coil_check_failed:         # one line per run, not per shot
+                print(f"[coils] currents not checked before the shot ({type(e).__name__}); the coils themselves still "
+                      "refuse too high ones.")
+            self._coil_check_failed = True
+        if problem:
+            raise ValueError(problem)
+
+    def _find_high_current(self):
+        """The error text for the first coil current above its supply's limit, "" if there is none."""
+        scanned ={x.key: x.values for x in self.scan_xvars}
+        for key, value in list(vars(self.params).items()) + list(scanned.items()):
+            inner = key.startswith(INNER_CURRENT_KEYS)
+            if not (inner or key.startswith(OUTER_CURRENT_KEYS) or (key.startswith("i_") and key.endswith("_current"))):
+                continue            # also counters and indices such as i_shot
+            try:
+                highest = float(np.max(value))
+            except Exception:
+                continue        # not a number
+            limit = (self.inner_coil if inner else self.outer_coil).max_supply_current()
+            if highest > limit:
+                return (f"{key} = {highest:g} A is above the {'inner' if inner else 'outer'} coil supply's "
+                        f"limit of {limit:.1f} A.")
+        return ""
 
     @kernel
     def reset_coils(self, trust_cached_state=False):

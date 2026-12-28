@@ -83,6 +83,27 @@ class igbt_magnet():
         if load_dac:
             self.load_dac()
 
+    def max_supply_current(self):
+        """The highest current (A) the supply DAC channel may be set to. Host only."""
+        return self.supply_vdac_to_current(self.i_control_dac.max_v)
+
+    @kernel
+    def _refuse_current(self,i):
+        """A current above the DAC channel limit was asked for: supply to 0 A, 30 ms later (as in stop_pid) the servo
+        off, then a ValueError. The servo holds the coil at its set point while the supply, which stands above it by
+        the overhead, falls. Inside scan() the safe state runs next (full coil reset) and the run ends.
+        Base.check_coil_currents finds such a current before the shot when it is a parameter."""
+        dac = self.i_control_dac.dac_device
+        if dac._recording:
+            dac._end_recording()    # from here on writes go out: a 0 A that is only recorded would never be played
+        self.i_control_dac.set(v=self.current_to_supply_vdac(0.))
+        self.i_supply = 0.
+        delay(T_ANALOG_DELAY)
+        self.pid_ttl.off()
+        self.pid_on = False
+        self.i_pid = 0.
+        raise ValueError("coil current of {0} A is above the limit of its DAC channel", np.int64(i))
+
     @kernel
     def set_supply(self,i_supply,load_dac=True):
         """Sets the actual current output of the current supply in amps.
@@ -93,6 +114,8 @@ class igbt_magnet():
             load_dac (bool, optional): Loads the dac if true. Defaults to True.
         """        
         v_dac_current = self.current_to_supply_vdac(i_supply)
+        if v_dac_current > self.i_control_dac.max_v:
+            self._refuse_current(i_supply)
         self.i_control_dac.set(v=v_dac_current,load_dac=load_dac)
         self.i_supply = i_supply
 
@@ -105,6 +128,8 @@ class igbt_magnet():
             load_dac (bool, optional): Loads the dac if true. Defaults to True.
         """        
         v_pid = self.current_to_pid_vdac(i_pid)
+        if v_pid > self.pid_dac.max_v:
+            self._refuse_current(i_pid)
         self.pid_dac.set(v=v_pid,load_dac=load_dac)
         self.i_pid = i_pid
         
@@ -166,8 +191,9 @@ class igbt_magnet():
             n_steps = self.params.n_field_ramp_steps
         if i_start == dv:
             i_start = self.i_supply
-        else:
-            self.i_supply = i_start
+        if self.current_to_supply_vdac(max(i_start, i_end)) > self.i_control_dac.max_v:
+            self._refuse_current(max(i_start, i_end))
+        self.i_supply = i_start
         if i_end == dv:
             i_end = 0.
 
@@ -202,8 +228,9 @@ class igbt_magnet():
             n_steps = self.params.n_field_ramp_steps
         if i_start == dv:
             i_start = self.i_pid
-        else:
-            self.i_pid = i_start
+        if self.current_to_pid_vdac(max(i_start, i_end)) > self.pid_dac.max_v:
+            self._refuse_current(max(i_start, i_end))
+        self.i_pid = i_start
         if i_end == dv:
             i_end = 0.
         v_start = self.current_to_pid_vdac(i_start)
@@ -225,6 +252,10 @@ class igbt_magnet():
         i_start = self.i_pid
         i_start_supply = self.i_supply
         i_end_supply = i_end + compute_pid_overhead(i_end)
+        if self.current_to_pid_vdac(max(i_start, i_end)) > self.pid_dac.max_v:
+            self._refuse_current(max(i_start, i_end))
+        if self.current_to_supply_vdac(max(i_start_supply, i_end_supply)) > self.i_control_dac.max_v:
+            self._refuse_current(max(i_start_supply, i_end_supply))
         dt_mu = self.pid_dac.dac_device.core.seconds_to_mu(t / n_steps)
         t_mu = now_mu()
         for j in range(n_steps):

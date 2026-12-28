@@ -173,6 +173,7 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         self.diag.resolve_stages(self.params, self.scan_xvars)
         self._extra_file_texts["diagnostic_images"] = json.dumps(self.diag.record())
         self._check_mot_preload()
+        self.check_coil_currents()
 
         self.finish_prepare_wax(N_repeats=N_repeats,shuffle=shuffle)
 
@@ -206,6 +207,12 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         if self.mot_preload:
             self._scan_line_notes["mot_preload"] = ("MOT preload on (data.b read at "
                                                     "the shot's end)")
+
+    def update_params_from_xvars(self):
+        """Before each shot, on the host (waxx Scanner): the shot's params, then the coil current check. An error here ends
+        the run before the shot, with the coils reset (Scanner._load_next_shot)."""
+        super().update_params_from_xvars()
+        self.check_coil_currents()
 
     def _mot_preload_record(self):
         """What the MOT pre-load does, for the run file."""
