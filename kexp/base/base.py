@@ -511,8 +511,29 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         overflow or trigger timeout (waxx Scanner runs it, then re-raises):
         cleanup_warmup_kernel, a pre-loaded MOT off, then the raman DDS out of
         fast-frequency-update mode. A failure in that last step is printed and
-        swallowed, so the original exception reaches the host."""
-        self.cleanup_warmup_kernel()
+        swallowed, so the original exception reaches the host.
+
+        The coils and the 1064 get a second try, because nothing runs after
+        this. The raman shutter comes last in it, and may fail: it is on another
+        crate than the coils, and with that crate's link down its write always
+        fails."""
+        try:
+            self.cleanup_warmup_kernel()
+        except:
+            try:
+                aprint("[scan] cleanup_abort_kernel: a write failed; trying the coils and the 1064 once more.")
+            except:
+                pass
+            self.core.break_realtime()
+            delay(10.e-3)
+            self.reset_coils()
+            self.lightsheet.off()
+            self.tweezer.off()
+            try:
+                self.core.break_realtime()
+                self.ttl.raman_shutter.off()
+            except:
+                aprint("[scan] cleanup_abort_kernel: the raman shutter could not be closed.")
         self._light_off_after_failed_shot()
         if self.mot_preload:
             self.core.break_realtime()
