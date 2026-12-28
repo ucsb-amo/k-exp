@@ -143,7 +143,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_mot_load_total = 0.33 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
         self.t_mot_load_total = 0.303 #105435, 2026-12-25  # 1.197 s BEC, user OK
         # self.t_mot_load_min = 0.1  # 2.9 s BEC
-        self.t_mot_load_min = 0.08 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
+        # self.t_mot_load_min = 0.08 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
+        self.t_mot_load_min = 0.2 #105446, 2026-12-27  # .08 s underflowed there: after a long pre-load the MOT camera's trigger (75 ms before the end of the load) came too late; user OK
         
         # self.t_pump_to_F1 = 200.e-6
         self.t_pump_to_F1 = 0.00017744 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
