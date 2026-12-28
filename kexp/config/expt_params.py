@@ -163,7 +163,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_lightsheet_rampdown = 0.46785 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
         # self.t_hf_lightsheet_rampdown = 0.14 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         # self.t_hf_lightsheet_rampdown = 0.16 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
-        self.t_hf_lightsheet_rampdown = 0.15 #105435, 2026-12-25  # 1.197 s BEC, user OK
+        # self.t_hf_lightsheet_rampdown = 0.15 #105435, 2026-12-25  # 1.197 s BEC, user OK
+        self.t_hf_lightsheet_rampdown = 0.2 #105472+105475+105476, 2026-12-25  # cold cloud: wide part 7.4 -> 2.5 % of the atoms, about 10 % fewer atoms, +0.1 s with the other two (see t_hf_tweezer_1064_rampdown2, v_pd_hf_tweezer_1064_rampdown2_end), user OK
         self.t_hf_lightsheet_rampdown2 = .74
         self.t_lf_lightsheet_rampdown2 = .02
         # self.t_lightsheet_rampdown3 = 200.e-3
@@ -211,7 +212,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_tweezer_1064_rampdown2 = 0.3 #91427+91428+91434, 2026-11-02  # six-knob evap bundle, user OK
         # self.t_hf_tweezer_1064_rampdown2 = 0.15 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # self.t_hf_tweezer_1064_rampdown2 = 0.11471 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
-        self.t_hf_tweezer_1064_rampdown2 = 0.06 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK  # below t_hf_servo_before_evap2_end the field walk comes after evap 2
+        # self.t_hf_tweezer_1064_rampdown2 = 0.06 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK  # below t_hf_servo_before_evap2_end the field walk comes after evap 2
+        self.t_hf_tweezer_1064_rampdown2 = 0.11 #105472+105475+105476, 2026-12-25  # cold cloud: wide part 7.4 -> 2.5 % of the atoms, about 10 % fewer atoms, +0.1 s with the other two (see t_hf_lightsheet_rampdown, v_pd_hf_tweezer_1064_rampdown2_end), user OK  # below t_hf_servo_before_evap2_end the field walk comes after evap 2
         self.t_tweezer_1064_adiabatic_stretch_ramp = .322
         self.t_tweezer_single_move = 4.e-3
         self.t_tweezer_movement_dt = 10.e-6
@@ -451,7 +453,8 @@ class ExptParams(ExptParamsWaxx):
         # self.v_pd_hf_tweezer_1064_rampdown2_end = 0.5
         # self.v_pd_hf_tweezer_1064_rampdown2_end = 0.85 # taken at the new PID2 map (#96059), 2026-11-20
         # self.v_pd_hf_tweezer_1064_rampdown2_end = 3.0 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
-        self.v_pd_hf_tweezer_1064_rampdown2_end = 4.5 #104985, 2026-12-23  # x1.55 over 3.5 V, user OK
+        # self.v_pd_hf_tweezer_1064_rampdown2_end = 4.5 #104985, 2026-12-23  # x1.55 over 3.5 V, user OK
+        self.v_pd_hf_tweezer_1064_rampdown2_end = 3.5 #105472+105475+105476, 2026-12-25  # cold cloud: wide part 7.4 -> 2.5 % of the atoms, about 10 % fewer atoms, +0.1 s with the other two (see t_hf_lightsheet_rampdown, t_hf_tweezer_1064_rampdown2), user OK
         self.n_tweezer_ramp_steps = 200
         # HF tweezer evap 1 painting law: paint_frac = (P/P_max)**e (0.3333 = constant trap frequency)
         # self.paint_amp_exponent_hf_tweezer = 1.0 #87461 (e 0.85-1 best), 2026-10-20
