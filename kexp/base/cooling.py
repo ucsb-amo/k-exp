@@ -114,8 +114,15 @@ class Cooling():
 
         # self.switch_d2_2d(1)
         self.mot(self.p.t_mot_load)
+        # the magtrap supply gets its command t_hf_cmot_lead before the MOT ends (105435); cmot_d1 repeats it
+        t_lead = min(self.p.t_hf_cmot_lead, self.p.t_d1cmot)
+        if t_lead > 0.:
+            self.inner_coil.set_supply(self.p.i_magtrap_init)
+            delay(t_lead)
+        else:
+            t_lead = 0.
         self.dds.push.off()
-        self.cmot_d1(self.p.t_d1cmot * s)
+        self.cmot_d1((self.p.t_d1cmot - t_lead) * s)
         
         self.gm(self.p.t_gm * s)
         self.gm_ramp(self.p.t_gmramp)
@@ -138,28 +145,35 @@ class Cooling():
         self.diag.img_tweezer_load_x.trigger()      # diagnostic frames (no-op when off)
         # self.diag.img_tweezer_pickoff.trigger()
                           
-        # lightsheet ramp down (to off)
-        if self.p.v_pd_lightsheet_rampdown3_end == 0.:
-            self.lightsheet_hand_over()
+        # hand-over and evap 1 in one block when evap 1 starts before the lightsheet is off (105435); needs the hand-over to zero
+        # and no field step in between
+        if self.p.t_hf_tweezer_evap1_overlap > 0. and self.p.v_pd_lightsheet_rampdown3_end == 0. \
+                and self.p.i_hf_tweezer_evap1_current == self.p.i_hf_tweezer_load_current:
+            self.dac.supply_current_2dmot.set(v=0.)
+            self.lightsheet_hand_over_and_tweezer_evap_1()
         else:
-            self.lightsheet.exponential_ramp(t=self.p.t_lightsheet_rampdown3,
-                                    v_start=self.p.v_pd_hf_lightsheet_rampdown_end,
-                                    v_end=self.p.v_pd_lightsheet_rampdown3_end)
+            # lightsheet ramp down (to off)
+            if self.p.v_pd_lightsheet_rampdown3_end == 0.:
+                self.lightsheet_hand_over()
+            else:
+                self.lightsheet.exponential_ramp(t=self.p.t_lightsheet_rampdown3,
+                                        v_start=self.p.v_pd_hf_lightsheet_rampdown_end,
+                                        v_end=self.p.v_pd_lightsheet_rampdown3_end)
 
-        # (no step and no 30 ms supply wait when the two currents are the same)
-        if self.p.i_hf_tweezer_evap1_current != self.p.i_hf_tweezer_load_current:
-            self.outer_coil.ramp_supply(t=self.p.t_hf_tweezer_field_ramp,
-                                 i_end=self.p.i_hf_tweezer_evap1_current)
+            # (no step and no 30 ms supply wait when the two currents are the same)
+            if self.p.i_hf_tweezer_evap1_current != self.p.i_hf_tweezer_load_current:
+                self.outer_coil.ramp_supply(t=self.p.t_hf_tweezer_field_ramp,
+                                     i_end=self.p.i_hf_tweezer_evap1_current)
 
-        self.dac.supply_current_2dmot.set(v=0.)
+            self.dac.supply_current_2dmot.set(v=0.)
 
-        # tweezer evap 1; painting law (P/P_max)**paint_amp_exponent_hf_tweezer
-        self.tweezer.exponential_ramp(t=self.p.t_hf_tweezer_1064_rampdown,
-                          v_start=self.p.v_pd_hf_tweezer_1064_ramp_end,
-                          v_end=self.p.v_pd_hf_tweezer_1064_rampdown_end,
-                          paint=True,keep_trap_frequency_constant=True,
-                          paint_exponent=self.p.paint_amp_exponent_hf_tweezer,
-                          tau=self.p.t_hf_tweezer_1064_rampdown * self.p.fraction_tau_hf_tweezer_evap1)
+            # tweezer evap 1; painting law (P/P_max)**paint_amp_exponent_hf_tweezer
+            self.tweezer.exponential_ramp(t=self.p.t_hf_tweezer_1064_rampdown,
+                              v_start=self.p.v_pd_hf_tweezer_1064_ramp_end,
+                              v_end=self.p.v_pd_hf_tweezer_1064_rampdown_end,
+                              paint=True,keep_trap_frequency_constant=True,
+                              paint_exponent=self.p.paint_amp_exponent_hf_tweezer,
+                              tau=self.p.t_hf_tweezer_1064_rampdown * self.p.fraction_tau_hf_tweezer_evap1)
 
         if do_tweezer_evap_2:
             # PID2 start biased low: integral2 is preloaded to 4 V (AO2's efficiency peak) at enable
@@ -245,7 +259,29 @@ class Cooling():
                                          n_steps=n_coil + 1, t_analog_delay=0.)
         self.dac.play()
         self.outer_coil.ramp_supply(t=self.p.t_hf_tweezer_field_ramp,
-                             i_end=self.p.i_hf_tweezer_load_current)
+                             i_end=self.p.i_hf_tweezer_load_current,
+                             t_analog_delay=self.p.t_hf_field_step_wait)
+
+    @kernel
+    def lightsheet_hand_over_and_tweezer_evap_1(self):
+        """lightsheet_hand_over with tweezer evap 1 starting t_hf_tweezer_evap1_overlap before its end, in one recorded
+        block (105435)."""
+        n = int(self.p.t_hf_sheet_hold / DT_OVERLAP + .5) + int(self.p.t_lightsheet_rampdown3 / DT_OVERLAP + .5)
+        if n < 6:
+            n = 6       # as in lightsheet_hand_over
+        t_start = max(n * DT_OVERLAP - self.p.t_hf_tweezer_evap1_overlap, 0.)
+        with self.dac.record():
+            with parallel:
+                self.lightsheet_hand_over()
+                with sequential:
+                    delay(t_start + DT_OVERLAP/2)       # between two steps of the lightsheet
+                    self.tweezer.exponential_ramp(t=self.p.t_hf_tweezer_1064_rampdown,
+                                      v_start=self.p.v_pd_hf_tweezer_1064_ramp_end,
+                                      v_end=self.p.v_pd_hf_tweezer_1064_rampdown_end,
+                                      paint=True,keep_trap_frequency_constant=True,
+                                      paint_exponent=self.p.paint_amp_exponent_hf_tweezer,
+                                      tau=self.p.t_hf_tweezer_1064_rampdown * self.p.fraction_tau_hf_tweezer_evap1)
+        self.dac.play()
 
     @kernel(flags={"fast-math"})
     def lightsheet_hand_over(self):

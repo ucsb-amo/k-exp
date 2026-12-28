@@ -140,7 +140,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_mot_load_total = 0.58669 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK
         # self.t_mot_load_total = 0.48 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # 2.9 s BEC
         # self.t_mot_load_total = 0.35 #105242+105246, 2026-12-24  # 1.52 s BEC, user OK
-        self.t_mot_load_total = 0.33 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
+        # self.t_mot_load_total = 0.33 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
+        self.t_mot_load_total = 0.303 #105435, 2026-12-25  # 1.197 s BEC, user OK
         # self.t_mot_load_min = 0.1  # 2.9 s BEC
         self.t_mot_load_min = 0.08 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
         
@@ -161,7 +162,8 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_lightsheet_rampdown = 0.35 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
         # self.t_hf_lightsheet_rampdown = 0.46785 #104985, 2026-12-23  # search result, x1.2 atoms (also 104999), user OK  # 2.9 s BEC
         # self.t_hf_lightsheet_rampdown = 0.14 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
-        self.t_hf_lightsheet_rampdown = 0.16 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
+        # self.t_hf_lightsheet_rampdown = 0.16 #105366, 2026-12-24  # 20 ms moved from the MOT load to the sheet evap, +2.1 +- 0.7 % atoms, user OK
+        self.t_hf_lightsheet_rampdown = 0.15 #105435, 2026-12-25  # 1.197 s BEC, user OK
         self.t_hf_lightsheet_rampdown2 = .74
         self.t_lf_lightsheet_rampdown2 = .02
         # self.t_lightsheet_rampdown3 = 200.e-3
@@ -185,13 +187,19 @@ class ExptParams(ExptParamsWaxx):
         # self.t_hf_tweezer_1064_rampdown = 0.6 #104764+104768, 2026-12-19  # after the tweezer realignment, user OK
         # self.t_hf_tweezer_1064_rampdown = 0.45 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
         # self.t_hf_tweezer_1064_rampdown = 0.30 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # 2.9 s BEC
-        self.t_hf_tweezer_1064_rampdown = 0.25 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
-        self.fraction_tau_hf_tweezer_evap1 = 0.17 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # evap 1 time constant / ramp time; 1/3 = the ramp before
+        # self.t_hf_tweezer_1064_rampdown = 0.25 #105151+105153, 2026-12-24  # 1.52 s BEC, user OK
+        self.t_hf_tweezer_1064_rampdown = 0.23 #105435, 2026-12-25  # 1.197 s BEC, user OK
+        # self.fraction_tau_hf_tweezer_evap1 = 0.17 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # evap 1 time constant / ramp time; 1/3 = the ramp before
+        self.fraction_tau_hf_tweezer_evap1 = 0.1770833 #105435, 2026-12-25  # 1.197 s BEC, user OK  # 40.7 ms of 230 ms
         self.t_hf_tweezer_sheet_overlap = 0.1 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # tweezer load starts this long before the sheet evap ends (whole ms); 0 = one after the other, as before
         self.t_hf_tweezer_field_ramp = 2.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # the two small field steps in prepare_hf_tweezers (were t_feshbach_field_ramp, _ramp2 = 12.e-3)
         self.t_hf_raman_field_ramp = 10.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # ramp to i_hf_raman; 20.e-3 before
         # self.t_hf_raman_field_settle = 2.e-3 #105056, 2026-12-23  # 3766 atoms at 2.91 s/shot (was 3085 at 3.34 s), user OK  # wait after the coil PID starts; 30.e-3 before (field settling NOT measured)  # 2.9 s BEC
         self.t_hf_raman_field_settle = 10.e-3 #2026-12-24  # 1.52 s BEC, user OK  # not from an optimization (0 there): the set point is at i_hf_raman for 40 ms before prepare_hf_tweezers returns
+        # the next three are used by prepare_hf_tweezers only; 0, 30.e-3 and 0 give the sequence before 2026-12-25
+        self.t_hf_cmot_lead = 7.e-3 #105435, 2026-12-25  # 1.197 s BEC, user OK  # the magtrap supply command comes this long before the end of the MOT; taken out of t_d1cmot
+        self.t_hf_field_step_wait = 10.e-3 #105435, 2026-12-25  # 1.197 s BEC, user OK  # wait after the field step to i_hf_tweezer_load_current (T_ANALOG_DELAY before)
+        self.t_hf_tweezer_evap1_overlap = 8.e-3 #105435, 2026-12-25  # 1.197 s BEC, user OK  # tweezer evap 1 starts this long before the lightsheet is off
         self.t_hf_sheet_hold = 0.06             # sheet-to-tweezer hand-over lasts this + t_lightsheet_rampdown3
         self.t_hf_sheet_handover_knee = 0.084   # its first part: sheet lowered exponentially to the knee
         self.v_pd_hf_sheet_handover_knee = 0.5  # then linearly to 0
@@ -222,7 +230,8 @@ class ExptParams(ExptParamsWaxx):
         self.t_bias_off_wait = 20.e-3
         
         # self.t_recover = 100.e-3 # removed 2026-10-21 (user): no delay between shots; it guarded scope reads, which cannot outlast the re-arm (both blocking kernel RPCs)
-        self.t_magtrap_delay = 1.e-3
+        # self.t_magtrap_delay = 1.e-3
+        self.t_magtrap_delay = 0.02e-3 #105435, 2026-12-25  # 1.197 s BEC, user OK
         self.t_pre_lightsheet_rampup_delay = 0.e-3
         # self.t_magtrap = 1.2
         # self.t_magtrap = 0.8 #104938, 2026-12-23  # faster, larger BEC (3x at 3.8 s/shot), user OK
