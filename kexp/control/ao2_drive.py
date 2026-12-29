@@ -13,6 +13,11 @@ above AO2_CAP. Switch: p.ao2_self_correct (0: AO2 stays at AO2_REF). Record: dat
 
 Tested with the standard BEC sequence, 105635-105642 (2026-12-28): from minute 8 on 7.6 +/- 2.0 % more atoms and a
 5.7 +/- 1.4 % higher trap frequency than at .45. That AO2's temperature is the reason is inferred, not measured.
+
+A normal BEC shot needs about .48. Drives above .50 come only with longer holds under PID2 (105651, .45 s more light under
+PID2 in every shot, 2026-12-28): trap frequency 7.8 +/- 1.5 % higher with a cap of .625 than with .50, about half of the
+fall left. AO2 got .65 +/- .09 of the extra RF that the square of the drive gives (inferred from the trap). So above
+AO2_SQUARE only RF_ABOVE of the square's further increase is counted.
 """
 from artiq.experiment import kernel, portable, TFloat
 from artiq.language.core import now_mu
@@ -21,7 +26,9 @@ import numpy as np
 from kexp.calibrations.tweezer import tweezer_vpd1_to_vpd2
 
 AO2_REF = .45           # DDS amplitude the correction is calibrated for (p.amp_tweezer_pid2)
-AO2_CAP = .50           # never above this (user, 2026-12-27)
+AO2_CAP = .625          # never above this (user, 2026-12-28; .50 before)
+AO2_SQUARE = .50        # up to here the RF is counted as the square of the drive
+RF_ABOVE = .5           # above it, this share of the square's increase (105651: .5 +/- .13; light in 105649: .45 to .55; both inferred)
 T_FADE = 60.            # s, the balance of missing RF fades with this time
 RAMP_START = .237       # RF share, mean over an exponential ramp (tau = t / 3): this much of the start, the rest of the end
 P_LIGHT = [.623816, .192156, -.0723961, .55169, -.712751, .416588]      # RF share / light share, by powers of the light share (105546)
@@ -127,11 +134,20 @@ class AO2Drive:
         return s * x
 
     @portable
+    def _ao2_rf_more(self, a) -> TFloat:
+        """the RF power at amplitude a over that at AO2_REF, minus 1. The inverse of _ao2_drive_for"""
+        if a > AO2_SQUARE:
+            a = (AO2_SQUARE**2 + RF_ABOVE * (a**2 - AO2_SQUARE**2))**.5
+        return (a / AO2_REF)**2 - 1.
+
+    @portable
     def _ao2_drive_for(self, more) -> TFloat:
         """the amplitude with this much more RF power than AO2_REF (share), from AO2_REF to AO2_CAP"""
         a = AO2_REF
         if more > 0.:
             a = AO2_REF * (1. + more)**.5
+        if a > AO2_SQUARE:
+            a = (AO2_SQUARE**2 + (a**2 - AO2_SQUARE**2) / RF_ABOVE)**.5
         if a > AO2_CAP:
             a = AO2_CAP
         if not a >= AO2_REF:
@@ -222,7 +238,7 @@ class AO2Drive:
         if self.ao2_t_on_mu > 0:
             lit = self.core.mu_to_seconds(t - self.ao2_t_on_mu) - low
         dark = total - lit - low
-        paid = ((self.ao2_dark / AO2_REF)**2 - 1.) * dark
+        paid = self._ao2_rf_more(self.ao2_dark) * dark
         was = self.ao2_dark
         balance = 0.
         a = AO2_REF

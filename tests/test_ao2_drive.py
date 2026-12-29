@@ -90,9 +90,33 @@ def test_the_drive_rises_after_the_first_shot_and_settles_where_it_gives_back_wh
 def test_never_above_the_cap():
     t = Tweezer()
     t.ao2_drive_start()
-    assert max(t.shot(t_low=5.) for _ in range(50)) == A.AO2_CAP == .5
+    assert max(t.shot(t_low=5.) for _ in range(50)) == A.AO2_CAP == .625
     for more in (1.e9, float("inf"), float("nan"), -1.):
         assert A.AO2_REF <= t._ao2_drive_for(more) <= A.AO2_CAP
+
+
+def test_a_normal_shot_stays_where_the_rf_is_the_square_of_the_drive():
+    t = Tweezer()
+    t.ao2_drive_start()
+    a = [t.shot() for _ in range(200)]
+    assert max(a) < A.AO2_SQUARE
+    assert t.ao2_book[3] == pytest.approx(((a[-2] / A.AO2_REF)**2 - 1.) * .5)       # .5 s before the tweezer goes on
+
+
+def test_above_the_square_the_rf_counts_less_and_the_drive_makes_up_for_it():
+    t = Tweezer()
+    for a in np.linspace(A.AO2_REF, A.AO2_CAP, 50):
+        more = t._ao2_rf_more(a)
+        assert t._ao2_drive_for(more) == pytest.approx(a)                            # each is the other's inverse
+        assert more <= (a / A.AO2_REF)**2 - 1. + 1.e-12
+    e = 1.e-9
+    assert t._ao2_drive_for(t._ao2_rf_more(A.AO2_SQUARE) + e) == pytest.approx(A.AO2_SQUARE, abs=1.e-6)     # no step
+    top, edge = t._ao2_rf_more(A.AO2_CAP), t._ao2_rf_more(A.AO2_SQUARE)
+    assert (top - edge) * A.AO2_REF**2 == pytest.approx(A.RF_ABOVE * (A.AO2_CAP**2 - A.AO2_SQUARE**2))
+    t.ao2_drive_start()
+    a = [t.shot(t_low=.35) for _ in range(300)]
+    assert A.AO2_SQUARE < a[-1] < A.AO2_CAP
+    assert t.ao2_book[3] == pytest.approx(t.ao2_book[2], rel=.06)
 
 
 @pytest.mark.parametrize("kw", [dict(on=0), dict(amplitude=.40)])

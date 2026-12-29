@@ -557,7 +557,7 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
             self.core.break_realtime()
             self.tweezer.ao2_drive_stop()
         except:
-            aprint("[scan] cleanup_abort_kernel: AO2 may stay at a raised drive (at most .5) "
+            aprint("[scan] cleanup_abort_kernel: AO2 may stay at a raised drive (at most .625) "
                    "until the next run's init_kernel.")
 
     @kernel
@@ -666,7 +666,7 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
             delay(1.e-3)
             self.tweezer.ao2_drive_stop()       # AO2 back to its default drive for the time between runs
         except:
-            aprint("[scan] post_scan: AO2 may stay at a raised drive (at most .5) until the next run's init_kernel.")
+            aprint("[scan] post_scan: AO2 may stay at a raised drive (at most .625) until the next run's init_kernel.")
         self.core.break_realtime()
         # Siglent sweeps never raise (a LAN failure is reported and skipped)
         if self.ry_980._used:
