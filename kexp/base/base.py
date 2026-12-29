@@ -499,6 +499,8 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
             if i < self.p.N_warmup_shots - 1:
                 self._check_for_abort_signal()
         self.diag.active = self.diag.enabled
+        self.core.break_realtime()
+        self.tweezer.ao2_drive_start()      # AO2's self-correcting drive counts from here on
 
     @kernel
     def cleanup_warmup_kernel(self):
@@ -551,6 +553,12 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         except:
             aprint("[scan] cleanup_abort_kernel: restoring the raman DDS from fast "
                    "frequency update mode failed; the next run's init_kernel re-inits it.")
+        try:
+            self.core.break_realtime()
+            self.tweezer.ao2_drive_stop()
+        except:
+            aprint("[scan] cleanup_abort_kernel: AO2 may stay at a raised drive (at most .5) "
+                   "until the next run's init_kernel.")
 
     @kernel
     def cleanup_scan_kernel(self):
@@ -595,6 +603,14 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
         # (the shot is then not recorded)
         self.slm.end_of_shot(self.shot_completed)
         self.core.break_realtime()
+
+        # AO2's drive until the next tweezer.on(), from the RF PID2 took away in this shot
+        if self.shot_completed:
+            self.tweezer.ao2_drive_shot_done()
+            self.core.break_realtime()
+        else:
+            self.tweezer.ao2_drive_reset()
+        self.tweezer.ao2_drive_save(self.data.ao2_drive)
 
         if self.mot_preload:
             self._mot_preload_at_shot_end()
@@ -645,6 +661,13 @@ class Base(Expt, Devices, Cooling, Image, Cameras, Control, Clients):
 
     @kernel
     def post_scan(self):
+        try:
+            self.core.break_realtime()
+            delay(1.e-3)
+            self.tweezer.ao2_drive_stop()       # AO2 back to its default drive for the time between runs
+        except:
+            aprint("[scan] post_scan: AO2 may stay at a raised drive (at most .5) until the next run's init_kernel.")
+        self.core.break_realtime()
         # Siglent sweeps never raise (a LAN failure is reported and skipped)
         if self.ry_980._used:
             self.ry_980.sweep_to(reset=True)

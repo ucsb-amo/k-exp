@@ -36,6 +36,11 @@ class DataVault(DataVaultWax):
         # [0] and [1] stay -1. in a shot that never called mot().
         self.mot_preload = self.add_data_container(3)
 
+        # AO2's self-correcting drive (kexp.control.ao2_drive), every shot: [0] DDS amplitude while the tweezer was off,
+        # [1] time under PID2 (s), [2] full-RF time PID2 took away (s), [3] given back in this shot (s), [4] balance after
+        # it (s), [5] amplitude set until the next tweezer.on(). -1.: not counted (failed shot, or AO2 not at .45)
+        self.ao2_drive = self.add_data_container(6)
+
         # Outer-coil current at the first camera trigger of each shot (A),
         # written once per shot by Image.record_imaging_conditions. Analysis
         # switches the absorption cross section on it

@@ -54,7 +54,7 @@ def test_without_a_second_failure_nothing_changes(monkeypatch):
     assert [n for n in log if n != "core.break_realtime"] == [
         "ttl.raman_shutter.off", "reset_coils", "lightsheet.off", "tweezer.off",
         "tweezer.off", "switch_d2_3d", "switch_d1_3d", "dds.push.off",
-        "raman.clean_up_fast_frequency_update"]
+        "raman.clean_up_fast_frequency_update", "tweezer.ao2_drive_stop"]
 
 
 def test_the_shutter_crate_is_gone(monkeypatch):

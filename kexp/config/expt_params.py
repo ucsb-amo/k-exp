@@ -439,6 +439,10 @@ class ExptParams(ExptParamsWaxx):
         #1064 tweezer
         self.amp_tweezer_pid1 = .45
         self.amp_tweezer_pid2 = .45 # brimrose AO
+        # 1: AO2 gets back the RF that PID2 takes away in a shot, while the tweezer is off, at most .50
+        # (kexp/control/ao2_drive.py; atoms +7.6 +/- 2.0 %, trap frequency +5.7 +/- 1.4 % in 25 min runs,
+        # #105635-105642, 2026-12-28). 0: always amp_tweezer_pid2
+        self.ao2_self_correct = 1
         self.v_pd_tweezer_1064 = 5.
 
         self.v_pd_lf_tweezer_1064_ramp_end = 8.8

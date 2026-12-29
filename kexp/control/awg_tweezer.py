@@ -3,6 +3,7 @@ from waxx.control.artiq.TTL import TTL_OUT
 from waxx.control.artiq.DDS import DDS
 from waxx.control.artiq.Sampler_CH import Sampler_CH
 from waxx.control.painted_beam import PaintedBeam, DAC_PRIMARY, DAC_SECONDARY
+from kexp.control.ao2_drive import AO2Drive
 import waxx.control.tweezer.spectrum_DDS_tweezer as wax_tweezer
 
 from artiq.language.core import now_mu
@@ -47,7 +48,7 @@ class TweezerTrap(wax_tweezer.TweezerTrap):
                          expt_params=expt_params,
                          core=core)
     
-class tweezer(wax_tweezer.TweezerController, PaintedBeam):
+class tweezer(wax_tweezer.TweezerController, PaintedBeam, AO2Drive):
     """
     Machine-specific implementation of the spectrum AWG-controlled tweezers.
     This class should be used for things which interface with an aritisinal
@@ -96,6 +97,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
         self._init_painting(paint_amp_dac=painting_dac,
                             v_paint_min=v_paint_min,
                             core=core)
+        self._init_ao2_drive()
 
     @kernel
     def on(self,paint=False,v_awg_am=dv):
@@ -115,6 +117,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
         if v_awg_am == dv:
             v_awg_am = self.params.v_hf_tweezer_paint_amp_max
 
+        self._ao2_on()
         self.pid1_dac.set(v=.0)
         self.pid2_enable_ttl.off()
         delay(300.e-6)
@@ -142,6 +145,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
         the timeline advances by the same amount as before.
         """
         self.ao1_dds.off()
+        self.ao2_lit = False
         self.ao2_idle()
         self.pid1_int_hold_zero.on()
         self.pid1_dac.set(v=0.)
@@ -153,6 +157,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
         AO2 holds whenever the low-power servo is not in use, including
         between runs.
         """
+        self._ao2_off()
         self.pid2_enable_ttl.off()
         self.ao2_dds.on()
 
@@ -204,6 +209,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
 
     @kernel
     def _ramp_begin(self,v_start,paint,dac_select,dt_mu):
+        self._ao2_ramp_begin(v_start, dac_select == DAC_SECONDARY)
         if dac_select == DAC_SECONDARY:
             self.pid2_dac.set(v=v_start)
             self.pid2_enable_ttl.on()
@@ -231,6 +237,7 @@ class tweezer(wax_tweezer.TweezerController, PaintedBeam):
             self.pid2_dac.v = v_end
         else:
             self.pid1_dac.v = v_end
+        self._ao2_ramp_end(v_end, dac_select == DAC_SECONDARY)
 
     # -------------------------------------------------------------------------
     # ramps -- these resolve the tweezer's ExptParams defaults and hand off to
